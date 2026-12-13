@@ -10,7 +10,7 @@ TRAINING = {"training", "hallentraining"}
 WOCHENTAG = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 MONAT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 VORSCHAU_TAGE = 60      # so weit im Voraus werden Termine in die Seite geschrieben
-FENSTER_TAGE = 28       # angezeigt werden die nächsten 4 Wochen (per JavaScript ab „heute“)
+FENSTER_TAGE = 28       #  angezeigt werden die nächsten 4 Wochen (per JavaScript ab „heute“)
 
 PDF_ICON = ('<svg class="pdfico" viewBox="0 0 40 48" aria-hidden="true">'
             '<path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#fff" stroke="currentColor" stroke-width="2.5"/>'
