@@ -1,0 +1,281 @@
+"""Baut die Webseiten: Übersicht, je eine Seite pro Mannschaft (d1/, d2/, d3/)
+und eine Seite „Nächste Termine“ für alle Mannschaften."""
+import re, html, shutil, datetime as dt
+from pathlib import Path
+from urllib.parse import quote
+
+TEAMS = ["D1", "D2", "D3"]
+TEAMFARBE = {"D1": "#F4B6E8", "D2": "#B9E6B9", "D3": "#B7DFF5"}   # wie in der Excel-Liste
+TRAINING = {"training", "hallentraining"}
+WOCHENTAG = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+MONAT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
+VORSCHAU_TAGE = 60      # so weit im Voraus werden Termine in die Seite geschrieben
+FENSTER_TAGE = 28       # angezeigt werden die nächsten 4 Wochen (per JavaScript ab „heute“)
+
+PDF_ICON = ('<svg class="pdfico" viewBox="0 0 40 48" aria-hidden="true">'
+            '<path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#fff" stroke="currentColor" stroke-width="2.5"/>'
+            '<path d="M26 2v10h10" fill="none" stroke="currentColor" stroke-width="2.5"/>'
+            '<rect x="0" y="24" width="30" height="14" rx="3" fill="currentColor"/>'
+            '<text x="15" y="34.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="700" fill="#fff">PDF</text>'
+            '</svg>')
+
+CSS = """
+:root{--purple:#7E4892;--red:#D7373A;--blue:#2A69B0;--ink:#1f2430;--muted:#5f6675;--line:#e4e2ea;
+--bg:#f5f4f8;--card:#fff;--soft:#f3eef6;--accent:var(--purple)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ink:#ebe9f0;--muted:#a7a3b3;--line:#3a3646;
+--bg:#16141c;--card:#211e2a;--soft:#2b2636;--accent:#c79ad9}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:var(--accent)}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.top{max-width:900px;margin:0 auto;padding:14px 16px;display:flex;gap:18px;align-items:center}
+.top img{height:72px;width:auto;flex:none}
+.top h1{margin:0;font-size:1.45rem;line-height:1.2}
+.top h1 small{display:block;font-size:.85rem;font-weight:500;color:var(--muted);margin-top:2px}
+.tricolor{height:4px;background:linear-gradient(90deg,var(--purple) 0 33.3%,var(--red) 33.3% 66.6%,var(--blue) 66.6%)}
+main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.nav a{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:.92rem}
+.nav a.on{background:var(--purple);border-color:var(--purple);color:#fff}
+.nav a .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.stand{display:inline-block;margin:0 0 16px;padding:6px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+.card h2{margin:0 0 4px;font-size:1.1rem}
+.card .lead{margin:0 0 6px;color:var(--muted);font-size:.92rem}
+.badge{display:inline-block;padding:1px 10px;border-radius:6px;color:#1f2430;font-weight:700;font-size:.9rem}
+.feed{display:flex;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.feed h3{margin:0 0 8px;font-size:1rem}
+.n{font-weight:400;color:var(--muted);font-size:.85rem;margin-left:6px}
+.qr svg{display:block;background:#fff;border-radius:6px}
+.btn{display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border-radius:8px;background:var(--purple);color:#fff;text-decoration:none;font-weight:600;font-size:.92rem}
+.btn.alt{background:transparent;color:var(--blue);border:1px solid var(--blue)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.alt{color:#8fb8ea;border-color:#8fb8ea}}
+.url{font-size:.78rem;color:var(--muted);word-break:break-all}
+.pdfs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:10px}
+.pdf{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);background:var(--soft)}
+.pdf:hover{border-color:var(--red)}
+.pdf b{display:block;font-size:.95rem}
+.pdf span{font-size:.8rem;color:var(--muted)}
+.pdfico{width:30px;height:36px;flex:none;color:var(--red)}
+.filter{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.filter button{font:inherit;font-size:.88rem;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.filter button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.woche{margin:14px 0 4px;font-size:.82rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.ev{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.date{flex:none;width:58px;text-align:center;border-radius:8px;background:var(--soft);padding:4px 0;line-height:1.15}
+.date b{display:block;font-size:1.15rem}
+.date span{font-size:.75rem;color:var(--muted)}
+.ev .t{font-weight:600}
+.ev .meta{font-size:.88rem;color:var(--muted)}
+.ev .tags{margin-top:3px}
+.tag{display:inline-block;font-size:.75rem;padding:0 7px;border-radius:5px;margin-right:4px;color:#1f2430;font-weight:600}
+.typ{display:inline-block;font-size:.72rem;padding:0 7px;border-radius:5px;margin-left:6px;vertical-align:1px;background:#fde3e3;color:#9b1c1f;font-weight:700}
+.ev.train .t{font-weight:500}
+.leer{color:var(--muted);padding:10px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--ink)}
+.tile:hover{border-color:var(--purple)}
+.tile h2{margin:0 0 8px;font-size:1.15rem}
+.tile .next{font-size:.9rem;color:var(--muted)}
+.tile .go{display:inline-block;margin-top:10px;font-weight:600;color:var(--accent)}
+.hint{color:var(--muted);font-size:.88rem}
+@media (max-width:560px){.qr{display:none}.feed{flex-direction:column;align-items:flex-start}.top img{height:46px}.top h1{font-size:1.2rem}}
+"""
+
+JS = """
+(function(){
+  var heute=new Date(); heute.setHours(0,0,0,0);
+  var bis=new Date(heute.getTime()+%d*86400000);
+  var liste=document.getElementById('liste'); if(!liste) return;
+  var stTeam='Alle', stModus='alle';
+  function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+  var h=iso(heute), b=iso(bis);
+  function zeigen(){
+    var sichtbar=0;
+    liste.querySelectorAll('.ev').forEach(function(e){
+      var ok=e.dataset.d>=h && e.dataset.d<=b;
+      if(stModus==='spiele' && e.classList.contains('train')) ok=false;
+      if(stTeam!=='Alle' && e.dataset.teams.split(' ').indexOf(stTeam)<0) ok=false;
+      e.hidden=!ok; if(ok) sichtbar++;
+    });
+    liste.querySelectorAll('.wo').forEach(function(w){
+      w.hidden=!w.querySelector('.ev:not([hidden])');
+    });
+    document.getElementById('leer').hidden=sichtbar>0;
+  }
+  document.querySelectorAll('.filter button').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var grp=btn.parentNode;
+      grp.querySelectorAll('button').forEach(function(x){x.classList.remove('on');});
+      btn.classList.add('on');
+      if(btn.dataset.team) stTeam=btn.dataset.team;
+      if(btn.dataset.modus) stModus=btn.dataset.modus;
+      zeigen();
+    });
+  });
+  zeigen();
+})();
+""" % FENSTER_TAGE
+
+
+def e(s):
+    return html.escape(str(s), quote=True)
+
+
+def kopf(titel, untertitel, stand, pfad_root, aktiv):
+    nav = [f'<a href="{pfad_root}index.html"{" class=on" if aktiv == "start" else ""}>Übersicht</a>']
+    for t in TEAMS:
+        nav.append(f'<a href="{pfad_root}{t.lower()}/"{" class=on" if aktiv == t else ""}>'
+                   f'<span class="dot" style="background:{TEAMFARBE[t]}"></span>{t}</a>')
+    nav.append(f'<a href="{pfad_root}naechste-termine.html"{" class=on" if aktiv == "next" else ""}>Nächste Termine</a>')
+    return f"""<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(titel)}</title>
+<link rel="icon" href="{pfad_root}assets/favicon.png">
+<style>{CSS}</style></head>
+<body>
+<header><div class="top"><img src="{pfad_root}assets/sg-logo.png" alt="Logo SG Seybothenreuth / Kirchenlaibach-Speichersdorf / Haidenaab-Göppmannsbühl">
+<h1>{e(titel)}<small>{e(untertitel)}</small></h1></div><div class="tricolor"></div></header>
+<main>
+<nav class="nav">{''.join(nav)}</nav>
+<div class="stand">Letzte Änderung der Termine: <strong>{e(stand)}</strong></div>
+"""
+
+
+FUSS = """
+<p class="hint">Kalender-Apps aktualisieren Abos zeitversetzt (Google bis zu 24 Stunden).
+Kurzfristige Änderungen gibt es weiterhin über WhatsApp.</p>
+</main><script>""" + JS + """</script></body></html>
+"""
+
+
+def ist_training(t):
+    return t["art"].strip().lower() in TRAINING
+
+
+def termin_html(t, mit_teams):
+    d = t["datum"]
+    if ist_training(t):
+        titel, typ = "Training", ""
+    else:
+        titel = t["titel"] or t["art"]
+        typ = f'<span class="typ">{e(t["art"])}</span>'
+    meta = []
+    if t["uhrzeit"]:
+        meta.append(e(t["uhrzeit"]) + " Uhr" if re.match(r"^\d", t["uhrzeit"]) else e(t["uhrzeit"]))
+    if t["ort"]:
+        meta.append(f'<a href="https://www.google.com/maps/search/?api=1&amp;query={quote(t["ort"])}" '
+                    f'target="_blank" rel="noopener">{e(t["ort"])}</a>')
+    if t["bem"]:
+        meta.append(e(t["bem"]))
+    tags = ""
+    if mit_teams:
+        tags = '<div class="tags">' + "".join(
+            f'<span class="tag" style="background:{TEAMFARBE[x]}">{x}</span>' for x in t["teams"]) + "</div>"
+    cls = "ev train" if ist_training(t) else "ev"
+    return (f'<div class="{cls}" data-d="{d.isoformat()}" data-teams="{" ".join(t["teams"])}">'
+            f'<div class="date"><span>{WOCHENTAG[d.weekday()]}</span><b>{d.day}.</b><span>{MONAT[d.month-1]}</span></div>'
+            f'<div><div class="t">{e(titel)}{typ}</div><div class="meta">{" · ".join(meta)}</div>{tags}</div></div>')
+
+
+def terminliste(termine, heute, mit_teams):
+    bis = heute + dt.timedelta(days=VORSCHAU_TAGE)
+    auswahl = [t for t in termine if heute <= t["datum"] <= bis]
+    auswahl.sort(key=lambda t: (t["datum"], t["uhrzeit"]))
+    gruppen, out = {}, []
+    for t in auswahl:
+        kw = t["datum"].isocalendar()[:2]
+        gruppen.setdefault(kw, []).append(t)
+    for (jahr, kw), ts in gruppen.items():
+        mo = dt.date.fromisocalendar(jahr, kw, 1)
+        so = mo + dt.timedelta(days=6)
+        out.append(f'<div class="wo"><div class="woche">KW {kw} · {mo:%d.%m.} – {so:%d.%m.%Y}</div>'
+                   + "".join(termin_html(t, mit_teams) for t in ts) + "</div>")
+    return ('<div id="liste">' + "".join(out) +
+            '<div id="leer" class="leer" hidden>In den nächsten 4 Wochen stehen keine Termine an.</div></div>')
+
+
+def feeds_html(team, basis, anzahl):
+    try:
+        import segno
+    except ImportError:
+        segno = None
+    out = []
+    for datei, label in [(f"{team.lower()}.ics", "Alle Termine (mit Training)"),
+                         (f"{team.lower()}-spiele.ics", "Nur Spiele &amp; Turniere")]:
+        https = f"{basis}{datei}" if basis else f"../{datei}"
+        webcal = re.sub(r"^https?://", "webcal://", https) if basis else https
+        google = ("https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe="")) if basis else "#"
+        qr = segno.make(webcal, error="m").svg_inline(scale=3, border=1) if (segno and basis) else ""
+        out.append(f"""
+      <div class="feed"><div class="qr">{qr}</div><div>
+        <h3>{label} <span class="n">{anzahl.get(datei, 0)} Termine</span></h3>
+        <a class="btn" href="{webcal}">iPhone / Outlook abonnieren</a>
+        <a class="btn alt" href="{google}" target="_blank" rel="noopener">Google Kalender (Android)</a>
+        <div class="url">{e(https)}</div></div></div>""")
+    return "".join(out)
+
+
+def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
+    from make_pdf import PDFS
+    ziel = Path(ziel)
+    (ziel / "assets").mkdir(parents=True, exist_ok=True)
+    for f in ("sg-logo.png", "favicon.png"):
+        if (Path(assets) / f).exists():
+            shutil.copy(Path(assets) / f, ziel / "assets" / f)
+
+    # Mannschaftsseiten
+    for team in TEAMS:
+        tt = [t for t in termine if team in t["teams"]]
+        pdf_links = "".join(
+            f'<a class="pdf" href="../{team.lower()}-{endung}.pdf" download>{PDF_ICON}'
+            f'<div><b>{e(lbl)}</b><span>{"ab heute" if blatt == "Ansicht" else "Januar bis Juli 2027"}</span></div></a>'
+            for endung, blatt, _, lbl in PDFS if f"{team.lower()}-{endung}.pdf" in pdfs)
+        seite = kopf(f"Termine D-Jugend – {team}", "Saison 2026/27", stand, "../", team)
+        seite += f"""
+<section class="card"><h2>Kalender abonnieren <span class="badge" style="background:{TEAMFARBE[team]}">{team}</span></h2>
+<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender.</p>{feeds_html(team, basis, anzahl)}
+</section>"""
+        if pdf_links:
+            seite += f"""
+<section class="card"><h2>PDF zum Ausdrucken</h2><div class="pdfs">{pdf_links}</div></section>"""
+        seite += f"""
+<section class="card"><h2>Nächste Termine</h2><p class="lead">Die kommenden 4 Wochen</p>
+<div class="filter"><button class="on" data-modus="alle">Alle Termine</button><button data-modus="spiele">Nur Spiele &amp; Turniere</button></div>
+{terminliste(tt, heute, False)}</section>""" + FUSS
+        (ziel / team.lower()).mkdir(exist_ok=True)
+        (ziel / team.lower() / "index.html").write_text(seite, encoding="utf-8")
+
+    # Nächste Termine aller Mannschaften
+    seite = kopf("Nächste Termine D-Jugend", "Alle Mannschaften – die kommenden 4 Wochen", stand, "", "next")
+    seite += f"""
+<section class="card"><h2>Nächste Termine</h2>
+<div class="filter"><button class="on" data-team="Alle">Alle</button>{''.join(f'<button data-team="{t}">{t}</button>' for t in TEAMS)}</div>
+<div class="filter"><button class="on" data-modus="alle">Alle Termine</button><button data-modus="spiele">Nur Spiele &amp; Turniere</button></div>
+{terminliste(termine, heute, True)}</section>""" + FUSS
+    (ziel / "naechste-termine.html").write_text(seite, encoding="utf-8")
+
+    # Übersicht
+    kacheln = []
+    for team in TEAMS:
+        naechste = sorted([t for t in termine if team in t["teams"] and t["datum"] >= heute
+                           and not ist_training(t)], key=lambda t: (t["datum"], t["uhrzeit"]))
+        if naechste:
+            n = naechste[0]
+            txt = f'Nächstes Spiel/Turnier: {WOCHENTAG[n["datum"].weekday()]} {n["datum"]:%d.%m.} – {e(n["titel"] or n["art"])}'
+        else:
+            txt = "Aktuell keine Spiele oder Turniere eingetragen"
+        kacheln.append(f"""
+  <a class="tile" href="{team.lower()}/"><h2><span class="badge" style="background:{TEAMFARBE[team]}">{team}</span></h2>
+  <div class="next">{txt}</div><span class="go">Termine, Kalender-Abo &amp; PDFs →</span></a>""")
+    seite = kopf("Termine D-Jugend", "Saison 2026/27 · Kalender-Abos, PDFs und nächste Termine", stand, "", "start")
+    seite += f"""
+<div class="tiles">{''.join(kacheln)}
+  <a class="tile" href="naechste-termine.html"><h2>Nächste Termine</h2>
+  <div class="next">Alle Mannschaften auf einen Blick – die kommenden 4 Wochen</div><span class="go">Zur Übersicht →</span></a>
+</div>
+<p class="hint">Wähle deine Mannschaft, um den Kalender zu abonnieren oder die Termine als PDF herunterzuladen.</p>
+</main></body></html>
+"""
+    (ziel / "index.html").write_text(seite, encoding="utf-8")
