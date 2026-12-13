@@ -20,14 +20,14 @@ PDF_ICON = ('<svg class="pdfico" viewBox="0 0 40 48" aria-hidden="true">'
             '</svg>')
 
 CSS = """
-:root{--purple:#7E4892;--red:#D7373A;--blue:#2A69B0;--ink:#1f2430;--muted:#5f6675;--line:#e4e2ea;
---bg:#f5f4f8;--card:#fff;--soft:#f3eef6;--accent:var(--purple)}
-:root[data-theme="dark"]{--ink:#ebe9f0;--muted:#a7a3b3;--line:#3a3646;
---bg:#16141c;--card:#211e2a;--soft:#2b2636;--accent:#c79ad9;color-scheme:dark}
+:root{--purple:#7E4892;--red:#D7373A;--blue:#2A69B0;--ink:#1f2328;--muted:#5d636d;--line:#e2e4e8;
+--bg:#f4f5f7;--card:#fff;--soft:#eef0f3;--hl:#3A3F47;--on-hl:#fff;--accent:#3A3F47}
+:root[data-theme="dark"]{--ink:#e8eaed;--muted:#a3a8b0;--line:#3a3e46;
+--bg:#15171b;--card:#202329;--soft:#2a2e35;--hl:#C9CDD3;--on-hl:#1f2328;--accent:#d3d7dc;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-a{color:var(--accent)}
+a{color:var(--accent);text-underline-offset:2px}
 header{background:var(--card);border-bottom:1px solid var(--line)}
 .top{max-width:900px;margin:0 auto;padding:14px 16px;display:flex;gap:18px;align-items:center}
 .top img{height:72px;width:auto;flex:none}
@@ -35,13 +35,13 @@ header{background:var(--card);border-bottom:1px solid var(--line)}
 .top h1 small{display:block;font-size:.85rem;font-weight:500;color:var(--muted);margin-top:2px}
 .theme{margin-left:auto;flex:none;font:inherit;font-size:.88rem;font-weight:600;padding:7px 12px;border-radius:999px;
 border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:flex;gap:6px;align-items:center}
-.theme:hover{border-color:var(--purple)}
+.theme:hover{border-color:var(--hl)}
 .theme svg{width:16px;height:16px}
 .tricolor{height:4px;background:linear-gradient(90deg,var(--purple) 0 33.3%,var(--red) 33.3% 66.6%,var(--blue) 66.6%)}
 main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .nav a{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:.92rem}
-.nav a.on{background:var(--purple);border-color:var(--purple);color:#fff}
+.nav a.on{background:var(--hl);border-color:var(--hl);color:var(--on-hl)}
 .nav a .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
 .stand{display:inline-block;margin:0 0 16px;padding:6px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:.95rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
@@ -52,10 +52,11 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .feed h3{margin:0 0 8px;font-size:1rem}
 .n{font-weight:400;color:var(--muted);font-size:.85rem;margin-left:6px}
 .qr svg{display:block;background:#fff;border-radius:6px}
-.btn{display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border-radius:8px;background:var(--purple);color:#fff;text-decoration:none;font-weight:600;font-size:.92rem}
+.btn{display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border-radius:8px;background:var(--hl);color:var(--on-hl);text-decoration:none;font-weight:600;font-size:.92rem}
 .btn.alt{background:transparent;color:var(--blue);border:1px solid var(--blue)}
 :root[data-theme="dark"] .btn.alt{color:#8fb8ea;border-color:#8fb8ea}
-.more{font-size:.85rem;margin:0 0 6px;color:var(--muted)}
+.ics{font-size:.88rem;margin:2px 0 6px;padding:8px 10px;border-radius:8px;background:var(--soft)}
+.hint2{font-size:.8rem;color:var(--muted);margin-top:3px}
 .copy{font:inherit;font-size:.85rem;background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
 .url{font-size:.78rem;color:var(--muted);word-break:break-all}
 .pdfs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:10px}
@@ -91,7 +92,7 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .leer{color:var(--muted);padding:10px 0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--ink)}
-.tile:hover{border-color:var(--purple)}
+.tile:hover{border-color:var(--hl)}
 .tile h2{margin:0 0 8px;font-size:1.15rem}
 .tile .next{font-size:.9rem;color:var(--muted)}
 .tile .go{display:inline-block;margin-top:10px;font-weight:600;color:var(--accent)}
@@ -207,8 +208,7 @@ def termin_html(t, mit_teams):
     if t["uhrzeit"]:
         meta.append(e(t["uhrzeit"]) + " Uhr" if re.match(r"^\d", t["uhrzeit"]) else e(t["uhrzeit"]))
     if t["ort"]:
-        meta.append(f'<a href="https://www.google.com/maps/search/?api=1&amp;query={quote(t["ort"])}" '
-                    f'target="_blank" rel="noopener">{e(t["ort"])}</a>')
+        meta.append(e(t["ort"]))
     if t["bem"]:
         meta.append(e(t["bem"]))
     tags = ""
@@ -249,19 +249,17 @@ def feeds_html(team, basis, anzahl):
         https = f"{basis}{datei}" if basis else f"../{datei}"
         webcal = re.sub(r"^https?://", "webcal://", https) if basis else https
         google = ("https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe="")) if basis else "#"
-        name = f"D-Jugend {team}" + ("" if "spiele" not in datei else " Spiele")
-        ol_privat = f"https://outlook.live.com/calendar/0/addfromweb?url={quote(https, safe='')}&name={quote(name)}"
-        ol_firma = f"https://outlook.office.com/calendar/0/addfromweb?url={quote(https, safe='')}&name={quote(name)}"
         qr = segno.make(webcal, error="m").svg_inline(scale=3, border=1) if (segno and basis) else ""
         out.append(f"""
       <div class="feed"><div class="qr">{qr}</div><div>
         <h3>{label} <span class="n">{anzahl.get(datei, 0)} Termine</span></h3>
         <a class="btn" href="{webcal}">iPhone / iPad / Mac</a>
         <a class="btn alt" href="{google}" target="_blank" rel="noopener">Google Kalender (Android)</a>
-        <a class="btn alt" href="{e(ol_privat)}" target="_blank" rel="noopener">Outlook</a>
-        <div class="more"><a href="{e(ol_firma)}" target="_blank" rel="noopener">Outlook mit Firmen- oder Schulkonto</a>
-        · <button type="button" class="copy" data-url="{e(https)}">Adresse kopieren</button></div>
-        <div class="url">{e(https)}</div></div></div>""")
+        <div class="ics"><b>iCal / ICS für E-Mail-Programme</b> (Outlook, Thunderbird …):
+        <a href="{e(https)}">{e(datei)}</a> · <button type="button" class="copy" data-url="{e(https)}">Adresse kopieren</button>
+        <div class="hint2">Zum Abonnieren die Adresse kopieren und im Kalender unter „Kalender hinzufügen → Aus dem Internet“ einfügen.
+        Die Datei nur herunterzuladen ist ein einmaliger Import ohne spätere Aktualisierung.</div></div>
+        </div></div>""")
     return "".join(out)
 
 
@@ -283,7 +281,7 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
         seite = kopf(f"Termine D-Jugend – {team}", "Saison 2026/27", stand, "../", team)
         seite += f"""
 <section class="card"><h2>Kalender abonnieren <span class="badge" style="background:{TEAMFARBE[team]}">{team}</span></h2>
-<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender. Bei Outlook öffnet sich die Seite „Kalender aus dem Internet hinzufügen“, dort nur noch auf „Importieren“ klicken.</p>{feeds_html(team, basis, anzahl)}
+<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender.</p>{feeds_html(team, basis, anzahl)}
 </section>"""
         if pdf_links:
             seite += f"""
