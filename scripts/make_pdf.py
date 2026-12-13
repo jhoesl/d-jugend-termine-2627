@@ -9,7 +9,6 @@ import os, shutil, subprocess, tempfile, datetime as dt, warnings
 from pathlib import Path
 import openpyxl
 from openpyxl.styles import PatternFill, Font
-from openpyxl.formatting.rule import FormulaRule
 
 warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 
@@ -39,10 +38,14 @@ def finde_soffice():
     return None
 
 
-def zeilen_ansicht(xlsx, team, mit_training, heute):
-    """Zählt die Zeilen, die das Blatt „Ansicht“ anzeigen wird (für den Druckbereich)."""
+GRUEN_AUS = TRAINING | {"info"}            # alles andere (Spiel, Turnier, Feier …) wird grün
+
+
+def auswahl(xlsx, team, mit_training, ab=None):
+    """Termine in der Reihenfolge des Blatts „Termine“ – so, wie „Ansicht“/„Kalender“ sie zeigen.
+    Liefert Liste von (datum, art)."""
     wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=True)
-    n = 0
+    out = []
     for row in wb["Termine"].iter_rows(min_row=5, max_row=191, max_col=11, values_only=True):
         datum = row[0]
         if not isinstance(datum, (dt.datetime, dt.date)):
@@ -52,13 +55,34 @@ def zeilen_ansicht(xlsx, team, mit_training, heute):
         marks = [str(row[TEAM_COL[t] - 1] or "").strip().lower() == "x" for t in TEAMS]
         info_alle = art == "info" and not any(marks)
         betrifft = any(marks) if team == "Alle" else marks[TEAMS.index(team)]
-        if datum < heute or not (betrifft or info_alle):
+        if (ab and datum < ab) or not (betrifft or info_alle):
             continue
-        if not mit_training and str(row[3] or "").strip().lower() in TRAINING:
+        if not mit_training and art in TRAINING:
             continue
-        n += 1
+        out.append((datum, art))
     wb.close()
-    return n
+    return out
+
+
+def gruen_faerben(ws, blatt, termine):
+    """Spiele, Turniere und Feiern fest grün hinterlegen (unabhängig von LibreOffice-Version)."""
+    gruen = PatternFill(fill_type="solid", start_color="C6EFCE", end_color="C6EFCE")
+    if blatt == "Ansicht":
+        for i, (_, art) in enumerate(termine):
+            if art and art not in GRUEN_AUS:
+                for c in range(1, 9):
+                    z = ws.cell(6 + i, c)
+                    z.fill = gruen
+                    z.font = Font(name=z.font.name, size=z.font.sz, bold=True)
+    else:
+        tage = {d for d, art in termine if art and art not in GRUEN_AUS}
+        for r in range(5, 36):
+            for c0 in range(1, ws.max_column + 1, 4):
+                d = ws.cell(r, c0).value
+                if isinstance(d, dt.datetime) and d.date() in tage:
+                    z = ws.cell(r, c0 + 2)
+                    z.fill = gruen
+                    z.font = Font(name=z.font.name, size=z.font.sz, bold=True)
 
 
 def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
@@ -91,20 +115,6 @@ def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
                        not any(str(T.cell(r, c).value or "").strip().lower() == "x" for c in (9, 10, 11)):
                         for c in (9, 10, 11):
                             T.cell(r, c).value = "x"
-                # Spiele, Turniere und Feiern in der Terminliste grün hinterlegen
-                gruen = PatternFill(fill_type="solid", start_color="C6EFCE", end_color="C6EFCE")
-                A = wb["Ansicht"]
-                rahmen = None
-                for cf in A.conditional_formatting:
-                    for r in cf.rules:
-                        r.priority += 1                  # neue Regel soll zuerst greifen
-                        if r.dxf is not None and r.dxf.border is not None and rahmen is None:
-                            rahmen = r.dxf.border
-                regel = FormulaRule(
-                    formula=['AND($A6<>"",$D6<>"",$D6<>"Info",$D6<>"Training",$D6<>"Hallentraining")'],
-                    fill=gruen, font=Font(bold=True), border=rahmen)
-                regel.priority = 1
-                A.conditional_formatting.add("A6:H193", regel)
                 if stand:   # „Stand“ in den PDFs = letzte Änderung der Terminliste
                     wb["Termine"]["K1"] = dt.datetime.combine(stand, dt.time())
                 wb.active = wb.sheetnames.index(blatt)
@@ -115,11 +125,13 @@ def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
                     ws["E3"] = "=TODAY()"
                     ws["G3"] = None            # kein Enddatum: alle kommenden Termine
                     ws["H3"] = modus
-                    n = zeilen_ansicht(xlsx, team, mit, heute)
-                    ws.print_area = f"A1:H{5 + max(n, 1)}"
+                    liste = auswahl(xlsx, team, mit, heute)
+                    ws.print_area = f"A1:H{5 + max(len(liste), 1)}"
+                    gruen_faerben(ws, blatt, liste)
                 else:
                     ws["G2"] = team
                     ws["O2"] = modus
+                    gruen_faerben(ws, blatt, auswahl(xlsx, team, mit))
                 name = f"{team.lower()}-{endung}"
                 pfad = tmp / f"{name}.xlsx"
                 wb.save(pfad)
