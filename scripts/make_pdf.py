@@ -55,7 +55,7 @@ def zeilen_ansicht(xlsx, team, mit_training, heute):
     return n
 
 
-def erzeuge_pdfs(xlsx, ziel, heute=None):
+def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
     soffice = finde_soffice()
     if not soffice:
         print("PDF: LibreOffice nicht gefunden – PDFs werden übersprungen.")
@@ -78,6 +78,8 @@ def erzeuge_pdfs(xlsx, ziel, heute=None):
                         # die Blätter bleiben für die Formeln erhalten
                         ws.print_area = "AZ900:AZ900"
                         ws.print_title_rows = None
+                if stand:   # „Stand“ in den PDFs = letzte Änderung der Terminliste
+                    wb["Termine"]["K1"] = dt.datetime.combine(stand, dt.time())
                 wb.active = wb.sheetnames.index(blatt)
                 ws = wb[blatt]
                 modus = "mit Training" if mit else "ohne Training"

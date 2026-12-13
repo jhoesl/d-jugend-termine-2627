@@ -21,6 +21,8 @@ jobs:
       TZ: Europe/Berlin
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # nötig, um das Datum der letzten Terminänderung zu lesen
       - id: pages
         uses: actions/configure-pages@v5
       - uses: actions/setup-python@v5

@@ -4,7 +4,7 @@ Aufruf: python scripts/make_ics.py <Ordner mit Excel-Datei> <Ausgabeordner> [Bas
 Gelesen wird das Blatt „Termine“ (ab Zeile 5): A Datum, C Uhrzeit, D Art,
 F Gegner/Veranstaltung, G Ort, H Bemerkung, I/J/K = „x“ für D1/D2/D3.
 """
-import sys, re, glob, hashlib, datetime as dt, html, os
+import sys, re, subprocess, glob, hashlib, datetime as dt, html, os
 from pathlib import Path
 import openpyxl
 import warnings
@@ -210,6 +210,7 @@ def startseite(ziel, basis, stand, anzahl, pdfs=()):
 body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}}
 main{{max-width:860px;margin:0 auto;padding:24px 16px 48px}}
 h1{{margin:0 0 4px;font-size:1.6rem;color:var(--accent)}}
+.stand{{display:inline-block;margin:4px 0 10px;padding:6px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line)}}
 .sub{{color:var(--muted);margin:0 0 20px}}
 .card{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}}
 .card h2{{margin:0 0 8px;font-size:1.1rem}}
@@ -230,13 +231,34 @@ h1{{margin:0 0 4px;font-size:1.6rem;color:var(--accent)}}
 </style></head>
 <body><main>
   <h1>Termine D-Jugend 2026/27</h1>
-  <p class="sub">Kalender einmal abonnieren – neue und geänderte Termine kommen automatisch. Die PDFs zeigen alle Termine ab dem Stand-Datum. Stand: {stand}</p>
+  <p class="stand">Letzte Änderung der Termine: <strong>{stand}</strong></p>
+  <p class="sub">Kalender einmal abonnieren – neue und geänderte Termine kommen automatisch. Die PDF-Terminlisten zeigen alle Termine ab dem Tag der Erstellung.</p>
   {''.join(karten)}
   <p class="hint">Hinweis: Kalender-Apps aktualisieren Abos zeitversetzt (Google bis zu 24 Stunden). Kurzfristige Änderungen gibt es weiterhin über WhatsApp.<br>
   Am PC (Google): Kalender → „Weitere Kalender +“ → „Per URL“ → Adresse einfügen.</p>
 </main></body></html>
 """
     (ziel / "index.html").write_text(seite, encoding="utf-8")
+
+
+def letzte_aenderung(xlsx):
+    """Zeitpunkt der letzten Änderung der Excel-Datei: Git-Commit, sonst Dateidatum."""
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(TZ)
+    except Exception:            # Windows ohne Paket „tzdata“
+        tz = None
+    try:
+        out = subprocess.run(["git", "log", "-1", "--format=%cI", "--", os.path.basename(xlsx)],
+                             cwd=os.path.dirname(os.path.abspath(xlsx)), capture_output=True,
+                             text=True, timeout=20).stdout.strip()
+        if out:
+            t = dt.datetime.fromisoformat(out)
+            return t.astimezone(tz) if tz else t
+    except Exception:
+        pass
+    t = dt.datetime.fromtimestamp(os.path.getmtime(xlsx), dt.timezone.utc)
+    return t.astimezone(tz) if tz else t.astimezone()
 
 
 def main():
@@ -264,10 +286,12 @@ def main():
         jetzt = dt.datetime.now(ZoneInfo(TZ))
     except Exception:            # Windows ohne Paket „tzdata“: lokale Uhrzeit des PCs
         jetzt = dt.datetime.now()
-    stand = jetzt.strftime("%d.%m.%Y, %H:%M Uhr")
+    geaendert = letzte_aenderung(xlsx)
+    stand = geaendert.strftime("%d.%m.%Y, %H:%M Uhr")
+    print("Letzte Änderung:", stand)
     try:
         from make_pdf import erzeuge_pdfs
-        pdfs = erzeuge_pdfs(xlsx, ziel, jetzt.date())
+        pdfs = erzeuge_pdfs(xlsx, ziel, jetzt.date(), geaendert.date())
     except Exception as e:      # PDFs sind ein Zusatz – Abos trotzdem veröffentlichen
         print("PDF-Erzeugung fehlgeschlagen:", e)
         pdfs = []
