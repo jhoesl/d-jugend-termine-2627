@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      TZ: Europe/Berlin
     steps:
       - uses: actions/checkout@v4
       - id: pages
@@ -24,6 +26,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: LibreOffice für die PDFs installieren
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libreoffice-calc-nogui fonts-liberation
       - run: pip install openpyxl segno
       - run: python scripts/make_ics.py termine _site "${{ steps.pages.outputs.base_url }}"
       - uses: actions/upload-pages-artifact@v3

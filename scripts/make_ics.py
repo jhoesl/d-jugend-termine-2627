@@ -7,6 +7,8 @@ F Gegner/Veranstaltung, G Ort, H Bemerkung, I/J/K = „x“ für D1/D2/D3.
 import sys, re, glob, hashlib, datetime as dt, html, os
 from pathlib import Path
 import openpyxl
+import warnings
+warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 from urllib.parse import quote
 
 TEAMS = ["D1", "D2", "D3"]
@@ -162,7 +164,8 @@ def schreibe_feed(termine, team, mit_training, pfad, stamp):
     return n
 
 
-def startseite(ziel, basis, stand, anzahl):
+def startseite(ziel, basis, stand, anzahl, pdfs=()):
+    from make_pdf import PDFS
     try:
         import segno
     except ImportError:
@@ -189,6 +192,10 @@ def startseite(ziel, basis, stand, anzahl):
           <div class="url">{html.escape(https)}</div>
         </div>
       </div>""")
+        links = [f'<a class="pdf" href="{team.lower()}-{e}.pdf" download>{lbl}</a>'
+                 for e, _, _, lbl in PDFS if f"{team.lower()}-{e}.pdf" in pdfs]
+        if links:
+            zeilen.append('\n      <div class="downloads"><span>PDF zum Ausdrucken:</span>' + "".join(links) + "</div>")
         karten.append(f"""
     <section class="card">
       <h2><span class="badge" style="background:{farben[team]}">{team}</span></h2>{''.join(zeilen)}
@@ -214,12 +221,16 @@ h1{{margin:0 0 4px;font-size:1.6rem;color:var(--accent)}}
 .btn{{display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:.92rem}}
 .btn.alt{{background:transparent;color:var(--accent);border:1px solid var(--accent)}}
 .url{{font-size:.78rem;color:var(--muted);word-break:break-all}}
+.downloads{{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}}
+.downloads span{{color:var(--muted);font-size:.9rem;margin-right:4px}}
+.pdf{{display:inline-block;padding:6px 12px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:.88rem}}
+.pdf::before{{content:"↓ ";color:var(--accent)}}
 .hint{{color:var(--muted);font-size:.9rem}}
 @media (max-width:560px){{.feed{{flex-direction:column;align-items:flex-start}}}}
 </style></head>
 <body><main>
   <h1>Termine D-Jugend 2026/27</h1>
-  <p class="sub">Kalender einmal abonnieren – neue und geänderte Termine kommen automatisch. Stand: {stand}</p>
+  <p class="sub">Kalender einmal abonnieren – neue und geänderte Termine kommen automatisch. Die PDFs zeigen alle Termine ab dem Stand-Datum. Stand: {stand}</p>
   {''.join(karten)}
   <p class="hint">Hinweis: Kalender-Apps aktualisieren Abos zeitversetzt (Google bis zu 24 Stunden). Kurzfristige Änderungen gibt es weiterhin über WhatsApp.<br>
   Am PC (Google): Kalender → „Weitere Kalender +“ → „Per URL“ → Adresse einfügen.</p>
@@ -254,7 +265,13 @@ def main():
     except Exception:            # Windows ohne Paket „tzdata“: lokale Uhrzeit des PCs
         jetzt = dt.datetime.now()
     stand = jetzt.strftime("%d.%m.%Y, %H:%M Uhr")
-    startseite(ziel, basis, stand, anzahl)
+    try:
+        from make_pdf import erzeuge_pdfs
+        pdfs = erzeuge_pdfs(xlsx, ziel, jetzt.date())
+    except Exception as e:      # PDFs sind ein Zusatz – Abos trotzdem veröffentlichen
+        print("PDF-Erzeugung fehlgeschlagen:", e)
+        pdfs = []
+    startseite(ziel, basis, stand, anzahl, pdfs)
     print("Quelle:", os.path.basename(xlsx))
     print("Ausgabe:", ziel)
 
