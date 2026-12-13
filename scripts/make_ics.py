@@ -9,7 +9,6 @@ from pathlib import Path
 import openpyxl
 import warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
-from urllib.parse import quote
 
 TEAMS = ["D1", "D2", "D3"]
 TEAM_COL = {"D1": 9, "D2": 10, "D3": 11}
@@ -164,83 +163,6 @@ def schreibe_feed(termine, team, mit_training, pfad, stamp):
     return n
 
 
-def startseite(ziel, basis, stand, anzahl, pdfs=()):
-    from make_pdf import PDFS
-    try:
-        import segno
-    except ImportError:
-        segno = None
-    farben = {"D1": "#F4B6E8", "D2": "#B9E6B9", "D3": "#B7DFF5"}
-    karten = []
-    for team in TEAMS:
-        zeilen = []
-        for datei, label in [(f"{team.lower()}.ics", "Alle Termine (mit Training)"),
-                             (f"{team.lower()}-spiele.ics", "Nur Spiele &amp; Turniere")]:
-            https = f"{basis}{datei}" if basis else datei
-            webcal = re.sub(r"^https?://", "webcal://", https) if basis else datei
-            google = "https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe="") if basis else "#"
-            qr = ""
-            if segno and basis:
-                qr = segno.make(webcal, error="m").svg_inline(scale=3, border=1)
-            zeilen.append(f"""
-      <div class="feed">
-        <div class="qr">{qr}</div>
-        <div>
-          <h3>{label} <span class="n">{anzahl[datei]} Termine</span></h3>
-          <a class="btn" href="{webcal}">iPhone / Outlook abonnieren</a>
-          <a class="btn alt" href="{google}" target="_blank" rel="noopener">Google Kalender (Android)</a>
-          <div class="url">{html.escape(https)}</div>
-        </div>
-      </div>""")
-        links = [f'<a class="pdf" href="{team.lower()}-{e}.pdf" download>{lbl}</a>'
-                 for e, _, _, lbl in PDFS if f"{team.lower()}-{e}.pdf" in pdfs]
-        if links:
-            zeilen.append('\n      <div class="downloads"><span>PDF zum Ausdrucken:</span>' + "".join(links) + "</div>")
-        karten.append(f"""
-    <section class="card">
-      <h2><span class="badge" style="background:{farben[team]}">{team}</span></h2>{''.join(zeilen)}
-    </section>""")
-    seite = f"""<!doctype html>
-<html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Termine D-Jugend</title>
-<style>
-:root{{--ink:#1f2a37;--muted:#6b7280;--line:#e5e7eb;--bg:#f6f7f9;--card:#fff;--accent:#1F4E79}}
-@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{--ink:#e5e7eb;--muted:#9ca3af;--line:#374151;--bg:#111827;--card:#1f2937;--accent:#7fb3e6}}}}
-body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}}
-main{{max-width:860px;margin:0 auto;padding:24px 16px 48px}}
-h1{{margin:0 0 4px;font-size:1.6rem;color:var(--accent)}}
-.stand{{display:inline-block;margin:4px 0 10px;padding:6px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line)}}
-.sub{{color:var(--muted);margin:0 0 20px}}
-.card{{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}}
-.card h2{{margin:0 0 8px;font-size:1.1rem}}
-.badge{{display:inline-block;padding:2px 12px;border-radius:6px;color:#1f2a37}}
-.feed{{display:flex;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}}
-.feed h3{{margin:0 0 8px;font-size:1rem}}
-.n{{font-weight:400;color:var(--muted);font-size:.85rem;margin-left:6px}}
-.qr svg{{display:block;background:#fff;border-radius:6px}}
-.btn{{display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;font-size:.92rem}}
-.btn.alt{{background:transparent;color:var(--accent);border:1px solid var(--accent)}}
-.url{{font-size:.78rem;color:var(--muted);word-break:break-all}}
-.downloads{{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}}
-.downloads span{{color:var(--muted);font-size:.9rem;margin-right:4px}}
-.pdf{{display:inline-block;padding:6px 12px;border-radius:8px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:.88rem}}
-.pdf::before{{content:"↓ ";color:var(--accent)}}
-.hint{{color:var(--muted);font-size:.9rem}}
-@media (max-width:560px){{.feed{{flex-direction:column;align-items:flex-start}}}}
-</style></head>
-<body><main>
-  <h1>Termine D-Jugend 2026/27</h1>
-  <p class="stand">Letzte Änderung der Termine: <strong>{stand}</strong></p>
-  <p class="sub">Kalender einmal abonnieren – neue und geänderte Termine kommen automatisch. Die PDF-Terminlisten zeigen alle Termine ab dem Tag der Erstellung.</p>
-  {''.join(karten)}
-  <p class="hint">Hinweis: Kalender-Apps aktualisieren Abos zeitversetzt (Google bis zu 24 Stunden). Kurzfristige Änderungen gibt es weiterhin über WhatsApp.<br>
-  Am PC (Google): Kalender → „Weitere Kalender +“ → „Per URL“ → Adresse einfügen.</p>
-</main></body></html>
-"""
-    (ziel / "index.html").write_text(seite, encoding="utf-8")
-
-
 def letzte_aenderung(xlsx):
     """Zeitpunkt der letzten Änderung der Excel-Datei: Git-Commit, sonst Dateidatum."""
     try:
@@ -295,7 +217,8 @@ def main():
     except Exception as e:      # PDFs sind ein Zusatz – Abos trotzdem veröffentlichen
         print("PDF-Erzeugung fehlgeschlagen:", e)
         pdfs = []
-    startseite(ziel, basis, stand, anzahl, pdfs)
+    from make_site import baue_seiten
+    baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, jetzt.date(), projekt / "assets")
     print("Quelle:", os.path.basename(xlsx))
     print("Ausgabe:", ziel)
 

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"   # täglich nachts: „Nächste Termine“ und PDFs ab heute aktuell halten
 
 permissions:
   contents: read

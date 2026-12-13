@@ -1,7 +1,8 @@
 # Termine D-Jugend 2026/27 – Kalender-Abos
 
 Aus der Excel-Terminliste im Ordner `termine/` entstehen automatisch sechs Kalender-Abos
-(D1, D2, D3 jeweils mit Training und nur Spiele & Turniere) plus eine Startseite mit QR-Codes und PDFs zum Download
+(D1, D2, D3 jeweils mit Training und nur Spiele & Turniere) plus Webseiten: Übersicht, je eine Seite für D1/D2/D3 (`/d1/` usw.) mit Abo, PDFs
+und den nächsten 4 Wochen sowie „Nächste Termine“ für alle Mannschaften. Dazu PDFs zum Download
 (Terminliste ab heute und Kalender Jan–Jul, jeweils mit und ohne Training).
 
 ## Termine aktualisieren
@@ -21,3 +22,6 @@ Einstellungen stehen oben in `scripts/make_ics.py`.
 ## Lokal testen (PyCharm)
 `scripts/make_ics.py` mit „Run“ starten → Ergebnis im Ordner `ausgabe`.
 PDFs entstehen lokal nur, wenn LibreOffice installiert ist – sonst wird dieser Schritt übersprungen.
+
+Die Seite wird zusätzlich jede Nacht neu erzeugt, damit „Nächste Termine“ und die PDFs ab dem aktuellen Tag gelten.
+Logo und Favicon liegen im Ordner `assets`.
