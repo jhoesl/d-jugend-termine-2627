@@ -30,7 +30,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-ap
 a{color:var(--accent);text-underline-offset:2px}
 header{background:var(--card);border-bottom:1px solid var(--line)}
 .top{max-width:900px;margin:0 auto;padding:14px 16px;display:flex;gap:18px;align-items:center}
-.top img{height:72px;width:auto;flex:none}
+.top img.gruppe{width:84px;height:84px;border-radius:16px;object-fit:cover;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .top h1{margin:0;font-size:1.45rem;line-height:1.2}
 .top h1 small{display:block;font-size:.85rem;font-weight:500;color:var(--muted);margin-top:2px}
 .theme{margin-left:auto;flex:none;font:inherit;font-size:.88rem;font-weight:600;padding:7px 12px;border-radius:999px;
@@ -96,11 +96,12 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .tiles{margin:0 0 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--ink)}
 .tile:hover{border-color:var(--hl)}
+.tile .tbild{float:right;width:64px;height:64px;border-radius:12px;object-fit:cover;margin:0 0 6px 10px}
 .tile h2{margin:0 0 8px;font-size:1.15rem}
 .tile .next{font-size:.9rem;color:var(--muted)}
 .tile .go{display:inline-block;margin-top:10px;font-weight:600;color:var(--accent)}
 .hint{color:var(--muted);font-size:.88rem}
-@media (max-width:560px){.qr{display:none}.feed{flex-direction:column;align-items:flex-start}.top img{height:46px}.top h1{font-size:1.2rem}}
+@media (max-width:560px){.qr{display:none}.feed{flex-direction:column;align-items:flex-start}.top img.gruppe{width:60px;height:60px;border-radius:12px}.theme span{display:none}.theme{padding:8px}.top{gap:12px}.top h1{font-size:1.2rem}}
 """
 
 JS = """
@@ -143,7 +144,7 @@ def e(s):
     return html.escape(str(s), quote=True)
 
 
-def kopf(titel, untertitel, stand, pfad_root, aktiv):
+def kopf(titel, untertitel, stand, pfad_root, aktiv, bild="gruppe-alle.jpg"):
     nav = [f'<a href="{pfad_root}index.html"{" class=on" if aktiv == "start" else ""}>Übersicht</a>']
     for t in TEAMS:
         nav.append(f'<a href="{pfad_root}{t.lower()}/"{" class=on" if aktiv == t else ""}>'
@@ -178,8 +179,8 @@ document.addEventListener('DOMContentLoaded',function(){{
 </script>
 <style>{CSS}</style></head>
 <body>
-<header><div class="top"><img src="{pfad_root}assets/sg-logo.png" alt="Logo SG Seybothenreuth / Kirchenlaibach-Speichersdorf / Haidenaab-Göppmannsbühl">
-<h1>{e(titel)}<small>{e(untertitel)}</small></h1>
+<header><div class="top"><img class="gruppe" src="{pfad_root}assets/{bild}" alt="Gruppenbild {e(titel)} mit den Logos SV Seybothenreuth, TSV Kirchenlaibach-Speichersdorf und ASV Haidenaab-Göppmannsbühl">
+<h1>{e(titel).replace("D-Jugend", "D&#8209;Jugend")}<small>{e(untertitel)}</small></h1>
 <button id="theme" class="theme" type="button" title="Helles / dunkles Design umschalten">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dunkel</span></button></div><div class="tricolor"></div></header>
 <main>
@@ -275,9 +276,9 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
     from make_pdf import PDFS
     ziel = Path(ziel)
     (ziel / "assets").mkdir(parents=True, exist_ok=True)
-    for f in ("sg-logo.png", "favicon.png"):
-        if (Path(assets) / f).exists():
-            shutil.copy(Path(assets) / f, ziel / "assets" / f)
+    for f in Path(assets).glob("*"):
+        if f.is_file():
+            shutil.copy(f, ziel / "assets" / f.name)
 
     def pdf_kacheln(kuerzel, rel):
         return "".join(
@@ -306,7 +307,7 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
     for team in TEAMS:
         tt = [t for t in termine if team in t["teams"]]
         badge = f'<span class="badge" style="background:{TEAMFARBE[team]}">{team}</span>'
-        seite = kopf(f"Termine D-Jugend – {team}", "Saison 2026/27", stand, "../", team)
+        seite = kopf(f"Termine D-Jugend – {team}", "Saison 2026/27", stand, "../", team, f"gruppe-{team.lower()}.jpg")
         seite += abschnitte(team.lower(), badge, "../", tt, False) + FUSS
         (ziel / team.lower()).mkdir(exist_ok=True)
         (ziel / team.lower() / "index.html").write_text(seite, encoding="utf-8")
@@ -322,7 +323,8 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
         else:
             txt = "Aktuell keine Spiele oder Turniere eingetragen"
         kacheln.append(f"""
-  <a class="tile" href="{team.lower()}/"><h2><span class="badge" style="background:{TEAMFARBE[team]}">{team}</span></h2>
+  <a class="tile" href="{team.lower()}/"><img class="tbild" src="assets/gruppe-{team.lower()}.jpg" alt="">
+  <h2><span class="badge" style="background:{TEAMFARBE[team]}">{team}</span></h2>
   <div class="next">{txt}</div><span class="go">Termine, Kalender-Abo &amp; PDFs →</span></a>""")
     badge = '<span class="badge" style="background:#D9D9D9">D1 · D2 · D3</span>'
     seite = kopf("Termine D-Jugend", "Saison 2026/27 · alle Mannschaften", stand, "", "start")
