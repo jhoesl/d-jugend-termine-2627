@@ -93,7 +93,7 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 :root[data-theme="dark"] .ev.spiel .meta a{color:#9fdcb0}
 :root[data-theme="dark"] .ev.spiel .typ{background:#163020;color:#9fdcb0}
 .leer{color:var(--muted);padding:10px 0}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tiles{margin:0 0 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--ink)}
 .tile:hover{border-color:var(--hl)}
 .tile h2{margin:0 0 8px;font-size:1.15rem}
@@ -148,7 +148,6 @@ def kopf(titel, untertitel, stand, pfad_root, aktiv):
     for t in TEAMS:
         nav.append(f'<a href="{pfad_root}{t.lower()}/"{" class=on" if aktiv == t else ""}>'
                    f'<span class="dot" style="background:{TEAMFARBE[t]}"></span>{t}</a>')
-    nav.append(f'<a href="{pfad_root}naechste-termine.html"{" class=on" if aktiv == "next" else ""}>Nächste Termine</a>')
     return f"""<!doctype html>
 <html lang="de" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -247,7 +246,7 @@ def terminliste(termine, heute, mit_teams):
             '<div id="leer" class="leer" hidden>In den nächsten 4 Wochen stehen keine Termine an.</div></div>')
 
 
-def feeds_html(team, basis, anzahl):
+def feeds_html(team, basis, anzahl, rel="../"):
     try:
         import segno
     except ImportError:
@@ -255,7 +254,7 @@ def feeds_html(team, basis, anzahl):
     out = []
     for datei, label in [(f"{team.lower()}.ics", "Alle Termine (mit Training)"),
                          (f"{team.lower()}-spiele.ics", "Nur Spiele &amp; Turniere")]:
-        https = f"{basis}{datei}" if basis else f"../{datei}"
+        https = f"{basis}{datei}" if basis else f"{rel}{datei}"
         webcal = re.sub(r"^https?://", "webcal://", https) if basis else https
         google = ("https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe="")) if basis else "#"
         qr = segno.make(webcal, error="m").svg_inline(scale=3, border=1) if (segno and basis) else ""
@@ -280,38 +279,39 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
         if (Path(assets) / f).exists():
             shutil.copy(Path(assets) / f, ziel / "assets" / f)
 
+    def pdf_kacheln(kuerzel, rel):
+        return "".join(
+            f'<a class="pdf" href="{rel}{kuerzel}-{endung}.pdf" download>{PDF_ICON}'
+            f'<div><b>{e(lbl)}</b><span>{"ab heute" if blatt == "Ansicht" else "Dezember 2026 bis Juli 2027"}</span></div></a>'
+            for endung, blatt, _, lbl in PDFS if f"{kuerzel}-{endung}.pdf" in pdfs)
+
+    def abschnitte(kuerzel, badge, rel, liste, mit_teamfilter):
+        html_ = f"""
+<section class="card"><h2>Kalender abonnieren {badge}</h2>
+<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender.</p>{feeds_html(kuerzel.capitalize() if kuerzel == "alle" else kuerzel.upper(), basis, anzahl, rel)}
+</section>"""
+        links = pdf_kacheln(kuerzel, rel)
+        if links:
+            html_ += f"""
+<section class="card"><h2>PDF zum Ausdrucken {badge}</h2><div class="pdfs">{links}</div></section>"""
+        teamfilter = ('<div class="filter"><button class="on" data-team="Alle">Alle</button>'
+                      + "".join(f'<button data-team="{t}">{t}</button>' for t in TEAMS) + "</div>") if mit_teamfilter else ""
+        html_ += f"""
+<section class="card" id="naechste"><h2>Nächste Termine {badge}</h2><p class="lead">Die kommenden 4 Wochen</p>
+{teamfilter}<div class="filter"><button class="on" data-modus="alle">Alle Termine</button><button data-modus="spiele">Nur Spiele &amp; Turniere</button></div>
+{terminliste(liste, heute, mit_teamfilter)}</section>"""
+        return html_
+
     # Mannschaftsseiten
     for team in TEAMS:
         tt = [t for t in termine if team in t["teams"]]
-        pdf_links = "".join(
-            f'<a class="pdf" href="../{team.lower()}-{endung}.pdf" download>{PDF_ICON}'
-            f'<div><b>{e(lbl)}</b><span>{"ab heute" if blatt == "Ansicht" else "Dezember 2026 bis Juli 2027"}</span></div></a>'
-            for endung, blatt, _, lbl in PDFS if f"{team.lower()}-{endung}.pdf" in pdfs)
+        badge = f'<span class="badge" style="background:{TEAMFARBE[team]}">{team}</span>'
         seite = kopf(f"Termine D-Jugend – {team}", "Saison 2026/27", stand, "../", team)
-        seite += f"""
-<section class="card"><h2>Kalender abonnieren <span class="badge" style="background:{TEAMFARBE[team]}">{team}</span></h2>
-<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender.</p>{feeds_html(team, basis, anzahl)}
-</section>"""
-        if pdf_links:
-            seite += f"""
-<section class="card"><h2>PDF zum Ausdrucken</h2><div class="pdfs">{pdf_links}</div></section>"""
-        seite += f"""
-<section class="card"><h2>Nächste Termine</h2><p class="lead">Die kommenden 4 Wochen</p>
-<div class="filter"><button class="on" data-modus="alle">Alle Termine</button><button data-modus="spiele">Nur Spiele &amp; Turniere</button></div>
-{terminliste(tt, heute, False)}</section>""" + FUSS
+        seite += abschnitte(team.lower(), badge, "../", tt, False) + FUSS
         (ziel / team.lower()).mkdir(exist_ok=True)
         (ziel / team.lower() / "index.html").write_text(seite, encoding="utf-8")
 
-    # Nächste Termine aller Mannschaften
-    seite = kopf("Nächste Termine D-Jugend", "Alle Mannschaften – die kommenden 4 Wochen", stand, "", "next")
-    seite += f"""
-<section class="card"><h2>Nächste Termine</h2>
-<div class="filter"><button class="on" data-team="Alle">Alle</button>{''.join(f'<button data-team="{t}">{t}</button>' for t in TEAMS)}</div>
-<div class="filter"><button class="on" data-modus="alle">Alle Termine</button><button data-modus="spiele">Nur Spiele &amp; Turniere</button></div>
-{terminliste(termine, heute, True)}</section>""" + FUSS
-    (ziel / "naechste-termine.html").write_text(seite, encoding="utf-8")
-
-    # Übersicht
+    # Übersicht: Kacheln D1–D3, darunter Abo, PDFs und nächste Termine für alle Mannschaften
     kacheln = []
     for team in TEAMS:
         naechste = sorted([t for t in termine if team in t["teams"] and t["datum"] >= heute
@@ -324,13 +324,17 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
         kacheln.append(f"""
   <a class="tile" href="{team.lower()}/"><h2><span class="badge" style="background:{TEAMFARBE[team]}">{team}</span></h2>
   <div class="next">{txt}</div><span class="go">Termine, Kalender-Abo &amp; PDFs →</span></a>""")
-    seite = kopf("Termine D-Jugend", "Saison 2026/27 · Kalender-Abos, PDFs und nächste Termine", stand, "", "start")
+    badge = '<span class="badge" style="background:#D9D9D9">D1 · D2 · D3</span>'
+    seite = kopf("Termine D-Jugend", "Saison 2026/27 · alle Mannschaften", stand, "", "start")
     seite += f"""
 <div class="tiles">{''.join(kacheln)}
-  <a class="tile" href="naechste-termine.html"><h2>Nächste Termine</h2>
-  <div class="next">Alle Mannschaften auf einen Blick – die kommenden 4 Wochen</div><span class="go">Zur Übersicht →</span></a>
 </div>
-<p class="hint">Wähle deine Mannschaft, um den Kalender zu abonnieren oder die Termine als PDF herunterzuladen.</p>
-</main></body></html>
-"""
+<p class="hint">Einzelne Mannschaft wählen – oder unten alle Mannschaften zusammen abonnieren.</p>
+""" + abschnitte("alle", badge, "", termine, True) + FUSS
     (ziel / "index.html").write_text(seite, encoding="utf-8")
+
+    # Alte Adresse „naechste-termine.html“ leitet auf die Übersicht weiter
+    (ziel / "naechste-termine.html").write_text(
+        '<!doctype html><meta charset="utf-8"><title>Weiterleitung</title>'
+        '<meta http-equiv="refresh" content="0; url=index.html#naechste">'
+        '<a href="index.html#naechste">Weiter zur Übersicht</a>', encoding="utf-8")

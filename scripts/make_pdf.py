@@ -51,7 +51,8 @@ def zeilen_ansicht(xlsx, team, mit_training, heute):
         art = str(row[3] or "").strip().lower()
         marks = [str(row[TEAM_COL[t] - 1] or "").strip().lower() == "x" for t in TEAMS]
         info_alle = art == "info" and not any(marks)
-        if datum < heute or not (marks[TEAMS.index(team)] or info_alle):
+        betrifft = any(marks) if team == "Alle" else marks[TEAMS.index(team)]
+        if datum < heute or not (betrifft or info_alle):
             continue
         if not mit_training and str(row[3] or "").strip().lower() in TRAINING:
             continue
@@ -71,7 +72,7 @@ def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         dateien = []
-        for team in TEAMS:
+        for team in TEAMS + ["Alle"]:
             for endung, blatt, mit, _ in PDFS:
                 wb = openpyxl.load_workbook(xlsx)
                 if "Trainingsübersicht" in wb.sheetnames:      # wird von nichts referenziert

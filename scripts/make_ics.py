@@ -111,6 +111,8 @@ def team_text(teams):
 
 
 def vevent(t, feed, team, stamp):
+    if team == "Alle":
+        team = team_text(t["teams"])      # im Gesamt-Abo steht vorn, wen es betrifft
     ak = art_key(t["art"])
     if ak in TRAINING:
         summary = f"{team} Training"
@@ -144,14 +146,15 @@ def vevent(t, feed, team, stamp):
 
 def schreibe_feed(termine, team, mit_training, pfad, stamp):
     feed = f"{team}-{'alle' if mit_training else 'spiele'}"
-    name = f"D-Jugend {team}" + ("" if mit_training else " – Spiele & Turniere")
+    name = ("D-Jugend alle Mannschaften" if team == "Alle" else f"D-Jugend {team}") + \
+        ("" if mit_training else " – Spiele & Turniere")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//D-Jugend SG//Terminliste//DE",
              "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + esc(name),
              f"X-WR-TIMEZONE:{TZ}", "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"]
     lines += VTIMEZONE
     n = 0
     for t in sorted(termine, key=lambda x: (x["datum"], x["uhrzeit"])):
-        if team not in t["teams"]:
+        if team != "Alle" and team not in t["teams"]:
             continue
         if art_key(t["art"]) in AUSSCHLIESSEN:
             continue
@@ -202,7 +205,7 @@ def main():
     ziel.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     anzahl = {}
-    for team in TEAMS:
+    for team in TEAMS + ["Alle"]:
         for mit, datei in [(True, f"{team.lower()}.ics"), (False, f"{team.lower()}-spiele.ics")]:
             anzahl[datei] = schreibe_feed(termine, team, mit, ziel / datei, stamp)
             print(f"{datei}: {anzahl[datei]} Termine")
