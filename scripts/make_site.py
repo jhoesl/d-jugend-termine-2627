@@ -25,6 +25,7 @@ CSS = """
 :root[data-theme="dark"]{--ink:#ebe9f0;--muted:#a7a3b3;--line:#3a3646;
 --bg:#16141c;--card:#211e2a;--soft:#2b2636;--accent:#c79ad9;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 a{color:var(--accent)}
 header{background:var(--card);border-bottom:1px solid var(--line)}
@@ -54,6 +55,8 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .btn{display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border-radius:8px;background:var(--purple);color:#fff;text-decoration:none;font-weight:600;font-size:.92rem}
 .btn.alt{background:transparent;color:var(--blue);border:1px solid var(--blue)}
 :root[data-theme="dark"] .btn.alt{color:#8fb8ea;border-color:#8fb8ea}
+.more{font-size:.85rem;margin:0 0 6px;color:var(--muted)}
+.copy{font:inherit;font-size:.85rem;background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
 .url{font-size:.78rem;color:var(--muted);word-break:break-all}
 .pdfs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:10px}
 .pdf{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);background:var(--soft)}
@@ -151,6 +154,13 @@ def kopf(titel, untertitel, stand, pfad_root, aktiv):
 (function(){{var t='light';try{{t=localStorage.getItem('theme')||'light';}}catch(e){{}}
 document.documentElement.setAttribute('data-theme',t);}})();
 document.addEventListener('DOMContentLoaded',function(){{
+  document.querySelectorAll('.copy').forEach(function(c){{
+    c.addEventListener('click',function(){{
+      var u=c.dataset.url, ok=function(){{c.textContent='Kopiert ✓';setTimeout(function(){{c.textContent='Adresse kopieren';}},2000);}};
+      if(navigator.clipboard){{navigator.clipboard.writeText(u).then(ok,function(){{prompt('Adresse kopieren:',u);}});}}
+      else{{prompt('Adresse kopieren:',u);}}
+    }});
+  }});
   var b=document.getElementById('theme'); if(!b) return;
   function label(){{var d=document.documentElement.getAttribute('data-theme')==='dark';
     b.querySelector('span').textContent=d?'Hell':'Dunkel'; b.setAttribute('aria-pressed',d?'true':'false');}}
@@ -239,12 +249,18 @@ def feeds_html(team, basis, anzahl):
         https = f"{basis}{datei}" if basis else f"../{datei}"
         webcal = re.sub(r"^https?://", "webcal://", https) if basis else https
         google = ("https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe="")) if basis else "#"
+        name = f"D-Jugend {team}" + ("" if "spiele" not in datei else " Spiele")
+        ol_privat = f"https://outlook.live.com/calendar/0/addfromweb?url={quote(https, safe='')}&name={quote(name)}"
+        ol_firma = f"https://outlook.office.com/calendar/0/addfromweb?url={quote(https, safe='')}&name={quote(name)}"
         qr = segno.make(webcal, error="m").svg_inline(scale=3, border=1) if (segno and basis) else ""
         out.append(f"""
       <div class="feed"><div class="qr">{qr}</div><div>
         <h3>{label} <span class="n">{anzahl.get(datei, 0)} Termine</span></h3>
-        <a class="btn" href="{webcal}">iPhone / Outlook abonnieren</a>
+        <a class="btn" href="{webcal}">iPhone / iPad / Mac</a>
         <a class="btn alt" href="{google}" target="_blank" rel="noopener">Google Kalender (Android)</a>
+        <a class="btn alt" href="{e(ol_privat)}" target="_blank" rel="noopener">Outlook</a>
+        <div class="more"><a href="{e(ol_firma)}" target="_blank" rel="noopener">Outlook mit Firmen- oder Schulkonto</a>
+        · <button type="button" class="copy" data-url="{e(https)}">Adresse kopieren</button></div>
         <div class="url">{e(https)}</div></div></div>""")
     return "".join(out)
 
@@ -267,7 +283,7 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
         seite = kopf(f"Termine D-Jugend – {team}", "Saison 2026/27", stand, "../", team)
         seite += f"""
 <section class="card"><h2>Kalender abonnieren <span class="badge" style="background:{TEAMFARBE[team]}">{team}</span></h2>
-<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender.</p>{feeds_html(team, basis, anzahl)}
+<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender. Bei Outlook öffnet sich die Seite „Kalender aus dem Internet hinzufügen“, dort nur noch auf „Importieren“ klicken.</p>{feeds_html(team, basis, anzahl)}
 </section>"""
         if pdf_links:
             seite += f"""
