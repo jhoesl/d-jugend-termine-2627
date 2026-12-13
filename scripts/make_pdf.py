@@ -8,6 +8,8 @@ Ist LibreOffice nicht installiert, wird dieser Schritt übersprungen.
 import os, shutil, subprocess, tempfile, datetime as dt, warnings
 from pathlib import Path
 import openpyxl
+from openpyxl.styles import PatternFill, Font
+from openpyxl.formatting.rule import FormulaRule
 
 warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 
@@ -46,7 +48,10 @@ def zeilen_ansicht(xlsx, team, mit_training, heute):
         if not isinstance(datum, (dt.datetime, dt.date)):
             continue
         datum = datum.date() if isinstance(datum, dt.datetime) else datum
-        if datum < heute or str(row[TEAM_COL[team] - 1] or "").strip().lower() != "x":
+        art = str(row[3] or "").strip().lower()
+        marks = [str(row[TEAM_COL[t] - 1] or "").strip().lower() == "x" for t in TEAMS]
+        info_alle = art == "info" and not any(marks)
+        if datum < heute or not (marks[TEAMS.index(team)] or info_alle):
             continue
         if not mit_training and str(row[3] or "").strip().lower() in TRAINING:
             continue
@@ -78,6 +83,27 @@ def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
                         # die Blätter bleiben für die Formeln erhalten
                         ws.print_area = "AZ900:AZ900"
                         ws.print_title_rows = None
+                # Info-Zeilen ohne „x“ gelten für alle Mannschaften
+                T = wb["Termine"]
+                for r in range(5, 192):
+                    if str(T.cell(r, 4).value or "").strip().lower() == "info" and \
+                       not any(str(T.cell(r, c).value or "").strip().lower() == "x" for c in (9, 10, 11)):
+                        for c in (9, 10, 11):
+                            T.cell(r, c).value = "x"
+                # Spiele, Turniere und Feiern in der Terminliste grün hinterlegen
+                gruen = PatternFill(fill_type="solid", start_color="C6EFCE", end_color="C6EFCE")
+                A = wb["Ansicht"]
+                rahmen = None
+                for cf in A.conditional_formatting:
+                    for r in cf.rules:
+                        r.priority += 1                  # neue Regel soll zuerst greifen
+                        if r.dxf is not None and r.dxf.border is not None and rahmen is None:
+                            rahmen = r.dxf.border
+                regel = FormulaRule(
+                    formula=['AND($A6<>"",$D6<>"",$D6<>"Info",$D6<>"Training",$D6<>"Hallentraining")'],
+                    fill=gruen, font=Font(bold=True), border=rahmen)
+                regel.priority = 1
+                A.conditional_formatting.add("A6:H193", regel)
                 if stand:   # „Stand“ in den PDFs = letzte Änderung der Terminliste
                     wb["Termine"]["K1"] = dt.datetime.combine(stand, dt.time())
                 wb.active = wb.sheetnames.index(blatt)

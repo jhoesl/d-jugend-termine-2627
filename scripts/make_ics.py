@@ -96,9 +96,9 @@ def lese_termine(xlsx):
             continue
         datum = datum.date() if isinstance(datum, dt.datetime) else datum
         art = txt(row[3])
-        if art_key(art) in AUSSCHLIESSEN:
-            continue
         teams = [t for t in TEAMS if txt(row[TEAM_COL[t] - 1]).lower() == "x"]
+        if not teams and art_key(art) == "info":
+            teams = list(TEAMS)           # Info ohne „x“ gilt für alle Mannschaften
         if not teams:
             continue
         termine.append(dict(datum=datum, uhrzeit=txt(row[2]), art=art, titel=txt(row[5]),
@@ -152,6 +152,8 @@ def schreibe_feed(termine, team, mit_training, pfad, stamp):
     n = 0
     for t in sorted(termine, key=lambda x: (x["datum"], x["uhrzeit"])):
         if team not in t["teams"]:
+            continue
+        if art_key(t["art"]) in AUSSCHLIESSEN:
             continue
         if not mit_training and art_key(t["art"]) in TRAINING:
             continue

@@ -79,6 +79,9 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .tag{display:inline-block;font-size:.75rem;padding:0 7px;border-radius:5px;margin-right:4px;color:#1f2430;font-weight:600}
 .typ{display:inline-block;font-size:.72rem;padding:0 7px;border-radius:5px;margin-left:6px;vertical-align:1px;background:#fde3e3;color:#9b1c1f;font-weight:700}
 .ev.train .t{font-weight:500}
+.ev.info{background:var(--soft);border-radius:10px;padding:9px 8px;border-top-color:transparent;margin:4px 0}
+.ev.info .t{font-weight:600}
+.ev.info .date{background:var(--card)}
 .ev.spiel{background:#C6EFCE;border-radius:10px;padding:9px 8px;border-top-color:transparent;margin:4px 0}
 .ev.spiel .date{background:rgba(255,255,255,.7)}
 .ev.spiel .meta{color:#2f4a35}
@@ -197,10 +200,16 @@ def ist_training(t):
     return t["art"].strip().lower() in TRAINING
 
 
+def ist_info(t):
+    return t["art"].strip().lower() == "info"
+
+
 def termin_html(t, mit_teams):
     d = t["datum"]
     if ist_training(t):
         titel, typ = "Training", ""
+    elif ist_info(t):
+        titel, typ = t["titel"] or "Info", ""
     else:
         titel = t["titel"] or t["art"]
         typ = f'<span class="typ">{e(t["art"])}</span>'
@@ -215,7 +224,7 @@ def termin_html(t, mit_teams):
     if mit_teams:
         tags = '<div class="tags">' + "".join(
             f'<span class="tag" style="background:{TEAMFARBE[x]}">{x}</span>' for x in t["teams"]) + "</div>"
-    cls = "ev train" if ist_training(t) else "ev spiel"
+    cls = "ev train" if ist_training(t) else ("ev info" if ist_info(t) else "ev spiel")
     return (f'<div class="{cls}" data-d="{d.isoformat()}" data-teams="{" ".join(t["teams"])}">'
             f'<div class="date"><span>{WOCHENTAG[d.weekday()]}</span><b>{d.day}.</b><span>{MONAT[d.month-1]}</span></div>'
             f'<div><div class="t">{e(titel)}{typ}</div><div class="meta">{" · ".join(meta)}</div>{tags}</div></div>')
@@ -306,7 +315,7 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
     kacheln = []
     for team in TEAMS:
         naechste = sorted([t for t in termine if team in t["teams"] and t["datum"] >= heute
-                           and not ist_training(t)], key=lambda t: (t["datum"], t["uhrzeit"]))
+                           and not ist_training(t) and not ist_info(t)], key=lambda t: (t["datum"], t["uhrzeit"]))
         if naechste:
             n = naechste[0]
             txt = f'Nächstes Spiel/Turnier: {WOCHENTAG[n["datum"].weekday()]} {n["datum"]:%d.%m.} – {e(n["titel"] or n["art"])}'
