@@ -4,7 +4,7 @@ Aufruf: python scripts/make_ics.py <Ordner mit Excel-Datei> <Ausgabeordner> [Bas
 Gelesen wird das Blatt „Termine“ (ab Zeile 5): A Datum, C Uhrzeit, D Art,
 F Gegner/Veranstaltung, G Ort, H Bemerkung, I/J/K = „x“ für D1/D2/D3.
 """
-import sys, re, subprocess, glob, hashlib, datetime as dt, html, os
+import sys, re, subprocess, glob, hashlib, datetime as dt, os
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # make_pdf / make_site finden
 import openpyxl
