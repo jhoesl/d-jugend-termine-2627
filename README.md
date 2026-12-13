@@ -3,7 +3,7 @@
 Aus der Excel-Terminliste im Ordner `termine/` entstehen automatisch sechs Kalender-Abos
 (D1, D2, D3 jeweils mit Training und nur Spiele & Turniere) plus Webseiten: Übersicht, je eine Seite für D1/D2/D3 (`/d1/` usw.) mit Abo, PDFs
 und den nächsten 4 Wochen sowie „Nächste Termine“ für alle Mannschaften. Dazu PDFs zum Download
-(Terminliste ab heute und Kalender Jan–Jul, jeweils mit und ohne Training).
+(Terminliste ab heute und Kalender Dez–Jul, jeweils mit und ohne Training).
 
 ## Termine aktualisieren
 1. Excel-Datei wie gewohnt pflegen und speichern.

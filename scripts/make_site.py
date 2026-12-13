@@ -71,6 +71,16 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .tag{display:inline-block;font-size:.75rem;padding:0 7px;border-radius:5px;margin-right:4px;color:#1f2430;font-weight:600}
 .typ{display:inline-block;font-size:.72rem;padding:0 7px;border-radius:5px;margin-left:6px;vertical-align:1px;background:#fde3e3;color:#9b1c1f;font-weight:700}
 .ev.train .t{font-weight:500}
+.ev.spiel{background:#C6EFCE;border-radius:10px;padding:9px 8px;border-top-color:transparent;margin:4px 0}
+.ev.spiel .date{background:rgba(255,255,255,.7)}
+.ev.spiel .meta{color:#2f4a35}
+.ev.spiel .meta a{color:#1d5a2c}
+.ev.spiel .typ{background:#fff;color:#1d5a2c}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .ev.spiel{background:#24432c}
+:root:not([data-theme="light"]) .ev.spiel .date{background:rgba(0,0,0,.25)}
+:root:not([data-theme="light"]) .ev.spiel .meta{color:#c4dcc9}
+:root:not([data-theme="light"]) .ev.spiel .meta a{color:#9fdcb0}
+:root:not([data-theme="light"]) .ev.spiel .typ{background:#163020;color:#9fdcb0}}
 .leer{color:var(--muted);padding:10px 0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--ink)}
@@ -173,7 +183,7 @@ def termin_html(t, mit_teams):
     if mit_teams:
         tags = '<div class="tags">' + "".join(
             f'<span class="tag" style="background:{TEAMFARBE[x]}">{x}</span>' for x in t["teams"]) + "</div>"
-    cls = "ev train" if ist_training(t) else "ev"
+    cls = "ev train" if ist_training(t) else "ev spiel"
     return (f'<div class="{cls}" data-d="{d.isoformat()}" data-teams="{" ".join(t["teams"])}">'
             f'<div class="date"><span>{WOCHENTAG[d.weekday()]}</span><b>{d.day}.</b><span>{MONAT[d.month-1]}</span></div>'
             f'<div><div class="t">{e(titel)}{typ}</div><div class="meta">{" · ".join(meta)}</div>{tags}</div></div>')
@@ -230,7 +240,7 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
         tt = [t for t in termine if team in t["teams"]]
         pdf_links = "".join(
             f'<a class="pdf" href="../{team.lower()}-{endung}.pdf" download>{PDF_ICON}'
-            f'<div><b>{e(lbl)}</b><span>{"ab heute" if blatt == "Ansicht" else "Januar bis Juli 2027"}</span></div></a>'
+            f'<div><b>{e(lbl)}</b><span>{"ab heute" if blatt == "Ansicht" else "Dezember 2026 bis Juli 2027"}</span></div></a>'
             for endung, blatt, _, lbl in PDFS if f"{team.lower()}-{endung}.pdf" in pdfs)
         seite = kopf(f"Termine D-Jugend – {team}", "Saison 2026/27", stand, "../", team)
         seite += f"""

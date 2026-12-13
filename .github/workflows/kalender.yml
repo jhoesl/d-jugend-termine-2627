@@ -2,7 +2,7 @@ name: Kalender aktualisieren
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * *"   # täglich nachts: „Nächste Termine“ und PDFs ab heute aktuell halten

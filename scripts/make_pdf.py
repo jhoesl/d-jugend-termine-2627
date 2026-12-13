@@ -18,7 +18,7 @@ TRAINING = {"training", "hallentraining"}
 PDFS = [  # (Dateiname-Endung, Blatt, mit Training, Beschriftung)
     ("terminliste", "Ansicht", True, "Terminliste"),
     ("terminliste-spiele", "Ansicht", False, "Terminliste ohne Training"),
-    ("kalender", "Kalender", True, "Kalender Jan–Jul"),
+    ("kalender", "Kalender", True, "Kalender Dez–Jul"),
     ("kalender-spiele", "Kalender", False, "Kalender ohne Training"),
 ]
 
