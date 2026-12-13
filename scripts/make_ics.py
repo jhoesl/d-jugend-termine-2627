@@ -6,6 +6,7 @@ F Gegner/Veranstaltung, G Ort, H Bemerkung, I/J/K = „x“ für D1/D2/D3.
 """
 import sys, re, subprocess, glob, hashlib, datetime as dt, html, os
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # make_pdf / make_site finden
 import openpyxl
 import warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")

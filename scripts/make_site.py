@@ -22,8 +22,8 @@ PDF_ICON = ('<svg class="pdfico" viewBox="0 0 40 48" aria-hidden="true">'
 CSS = """
 :root{--purple:#7E4892;--red:#D7373A;--blue:#2A69B0;--ink:#1f2430;--muted:#5f6675;--line:#e4e2ea;
 --bg:#f5f4f8;--card:#fff;--soft:#f3eef6;--accent:var(--purple)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ink:#ebe9f0;--muted:#a7a3b3;--line:#3a3646;
---bg:#16141c;--card:#211e2a;--soft:#2b2636;--accent:#c79ad9}}
+:root[data-theme="dark"]{--ink:#ebe9f0;--muted:#a7a3b3;--line:#3a3646;
+--bg:#16141c;--card:#211e2a;--soft:#2b2636;--accent:#c79ad9;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 a{color:var(--accent)}
@@ -32,6 +32,10 @@ header{background:var(--card);border-bottom:1px solid var(--line)}
 .top img{height:72px;width:auto;flex:none}
 .top h1{margin:0;font-size:1.45rem;line-height:1.2}
 .top h1 small{display:block;font-size:.85rem;font-weight:500;color:var(--muted);margin-top:2px}
+.theme{margin-left:auto;flex:none;font:inherit;font-size:.88rem;font-weight:600;padding:7px 12px;border-radius:999px;
+border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:flex;gap:6px;align-items:center}
+.theme:hover{border-color:var(--purple)}
+.theme svg{width:16px;height:16px}
 .tricolor{height:4px;background:linear-gradient(90deg,var(--purple) 0 33.3%,var(--red) 33.3% 66.6%,var(--blue) 66.6%)}
 main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
@@ -49,7 +53,7 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .qr svg{display:block;background:#fff;border-radius:6px}
 .btn{display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border-radius:8px;background:var(--purple);color:#fff;text-decoration:none;font-weight:600;font-size:.92rem}
 .btn.alt{background:transparent;color:var(--blue);border:1px solid var(--blue)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.alt{color:#8fb8ea;border-color:#8fb8ea}}
+:root[data-theme="dark"] .btn.alt{color:#8fb8ea;border-color:#8fb8ea}
 .url{font-size:.78rem;color:var(--muted);word-break:break-all}
 .pdfs{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:10px}
 .pdf{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);background:var(--soft)}
@@ -76,11 +80,11 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .ev.spiel .meta{color:#2f4a35}
 .ev.spiel .meta a{color:#1d5a2c}
 .ev.spiel .typ{background:#fff;color:#1d5a2c}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .ev.spiel{background:#24432c}
-:root:not([data-theme="light"]) .ev.spiel .date{background:rgba(0,0,0,.25)}
-:root:not([data-theme="light"]) .ev.spiel .meta{color:#c4dcc9}
-:root:not([data-theme="light"]) .ev.spiel .meta a{color:#9fdcb0}
-:root:not([data-theme="light"]) .ev.spiel .typ{background:#163020;color:#9fdcb0}}
+:root[data-theme="dark"] .ev.spiel{background:#24432c}
+:root[data-theme="dark"] .ev.spiel .date{background:rgba(0,0,0,.25)}
+:root[data-theme="dark"] .ev.spiel .meta{color:#c4dcc9}
+:root[data-theme="dark"] .ev.spiel .meta a{color:#9fdcb0}
+:root[data-theme="dark"] .ev.spiel .typ{background:#163020;color:#9fdcb0}
 .leer{color:var(--muted);padding:10px 0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--ink)}
@@ -139,14 +143,32 @@ def kopf(titel, untertitel, stand, pfad_root, aktiv):
                    f'<span class="dot" style="background:{TEAMFARBE[t]}"></span>{t}</a>')
     nav.append(f'<a href="{pfad_root}naechste-termine.html"{" class=on" if aktiv == "next" else ""}>Nächste Termine</a>')
     return f"""<!doctype html>
-<html lang="de"><head><meta charset="utf-8">
+<html lang="de" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(titel)}</title>
 <link rel="icon" href="{pfad_root}assets/favicon.png">
+<script>
+(function(){{var t='light';try{{t=localStorage.getItem('theme')||'light';}}catch(e){{}}
+document.documentElement.setAttribute('data-theme',t);}})();
+document.addEventListener('DOMContentLoaded',function(){{
+  var b=document.getElementById('theme'); if(!b) return;
+  function label(){{var d=document.documentElement.getAttribute('data-theme')==='dark';
+    b.querySelector('span').textContent=d?'Hell':'Dunkel'; b.setAttribute('aria-pressed',d?'true':'false');}}
+  label();
+  b.addEventListener('click',function(){{
+    var n=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+    document.documentElement.setAttribute('data-theme',n);
+    try{{localStorage.setItem('theme',n);}}catch(e){{}}
+    label();
+  }});
+}});
+</script>
 <style>{CSS}</style></head>
 <body>
 <header><div class="top"><img src="{pfad_root}assets/sg-logo.png" alt="Logo SG Seybothenreuth / Kirchenlaibach-Speichersdorf / Haidenaab-Göppmannsbühl">
-<h1>{e(titel)}<small>{e(untertitel)}</small></h1></div><div class="tricolor"></div></header>
+<h1>{e(titel)}<small>{e(untertitel)}</small></h1>
+<button id="theme" class="theme" type="button" title="Helles / dunkles Design umschalten">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dunkel</span></button></div><div class="tricolor"></div></header>
 <main>
 <nav class="nav">{''.join(nav)}</nav>
 <div class="stand">Letzte Änderung der Termine: <strong>{e(stand)}</strong></div>
