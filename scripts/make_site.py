@@ -9,8 +9,8 @@ TEAMFARBE = {"D1": "#F4B6E8", "D2": "#B9E6B9", "D3": "#B7DFF5"}   # wie in der E
 TRAINING = {"training", "hallentraining"}
 WOCHENTAG = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 MONAT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
-VORSCHAU_TAGE = 60      # so weit im Voraus werden Termine in die Seite geschrieben
-FENSTER_TAGE = 28       # angezeigt werden die nächsten 4 Wochen (per JavaScript ab „heute“)
+MONATSNAME = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+              "September", "Oktober", "November", "Dezember"]
 
 PDF_ICON = ('<svg class="pdfico" viewBox="0 0 40 48" aria-hidden="true">'
             '<path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#fff" stroke="currentColor" stroke-width="2.5"/>'
@@ -65,6 +65,8 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .pdf b{display:block;font-size:.95rem}
 .pdf span{font-size:.8rem;color:var(--muted)}
 .pdfico{width:30px;height:36px;flex:none;color:var(--red)}
+.zeitwahl{display:flex;align-items:center;gap:8px;font-size:.9rem;font-weight:600;margin:6px 0 2px}
+.zeitwahl select{font:inherit;font-weight:500;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .filter{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
 .filter button{font:inherit;font-size:.88rem;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .filter button.on{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -104,16 +106,28 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 @media (max-width:560px){.qr{display:none}.feed{flex-direction:column;align-items:flex-start}.top img.gruppe{width:60px;height:60px;border-radius:12px}.theme span{display:none}.theme{padding:8px}.top{gap:12px}.top h1{font-size:1.2rem}}
 """
 
-JS = """
+JS = r"""
 (function(){
-  var heute=new Date(); heute.setHours(0,0,0,0);
-  var bis=new Date(heute.getTime()+%d*86400000);
   var liste=document.getElementById('liste'); if(!liste) return;
-  var stTeam='Alle', stModus='alle';
+  var heute=new Date(); heute.setHours(0,0,0,0);
   function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
-  var h=iso(heute), b=iso(bis);
+  function plus(t){return new Date(heute.getTime()+t*86400000);}
+  var stTeam='Alle', stModus='alle', stZeit='4w';
+  var sel=document.getElementById('zeitraum'), info=document.getElementById('zeittext');
+  function bereich(){
+    var m;
+    if((m=/^(\d+)w$/.exec(stZeit))) return [iso(heute), iso(plus(m[1]*7-1)), 'Die kommenden '+m[1]+' Wochen'];
+    if(stZeit==='alle') return [iso(heute), '9999-12-31', 'Alle kommenden Termine'];
+    if(stZeit==='saison') return ['0000-01-01', '9999-12-31', 'Gesamte Saison'];
+    if((m=/^m(\d{4})-(\d{2})$/.exec(stZeit))){
+      var j=+m[1], mo=+m[2], letzter=new Date(j, mo, 0).getDate();
+      return [m[1]+'-'+m[2]+'-01', m[1]+'-'+m[2]+'-'+('0'+letzter).slice(-2), sel.options[sel.selectedIndex].text];
+    }
+    return [iso(heute), iso(plus(27)), 'Die kommenden 4 Wochen'];
+  }
   function zeigen(){
-    var sichtbar=0;
+    var r=bereich(), h=r[0], b=r[1], sichtbar=0;
+    if(info) info.textContent=r[2];
     liste.querySelectorAll('.ev').forEach(function(e){
       var ok=e.dataset.d>=h && e.dataset.d<=b;
       if(stModus==='spiele' && e.classList.contains('train')) ok=false;
@@ -135,9 +149,10 @@ JS = """
       zeigen();
     });
   });
+  if(sel){ sel.value='4w'; sel.addEventListener('change',function(){ stZeit=sel.value; zeigen(); }); }
   zeigen();
 })();
-""" % FENSTER_TAGE
+"""
 
 
 def e(s):
@@ -230,9 +245,21 @@ def termin_html(t, mit_teams):
             f'<div><div class="t">{e(titel)}{typ}</div><div class="meta">{" · ".join(meta)}</div>{tags}</div></div>')
 
 
+def zeitraum_auswahl(termine):
+    monate = sorted({(t["datum"].year, t["datum"].month) for t in termine})
+    opts = ['<option value="2w">Nächste 2 Wochen</option>',
+            '<option value="4w" selected>Nächste 4 Wochen</option>',
+            '<option value="8w">Nächste 8 Wochen</option>',
+            '<option value="alle">Alle kommenden Termine</option>']
+    if monate:
+        opts.append('<optgroup label="Monat">' + "".join(
+            f'<option value="m{j}-{m:02d}">{MONATSNAME[m-1]} {j}</option>' for j, m in monate) + "</optgroup>")
+    opts.append('<option value="saison">Gesamte Saison</option>')
+    return '<select id="zeitraum">' + "".join(opts) + "</select>"
+
+
 def terminliste(termine, heute, mit_teams):
-    bis = heute + dt.timedelta(days=VORSCHAU_TAGE)
-    auswahl = [t for t in termine if heute <= t["datum"] <= bis]
+    auswahl = list(termine)
     auswahl.sort(key=lambda t: (t["datum"], t["uhrzeit"]))
     gruppen, out = {}, []
     for t in auswahl:
@@ -244,7 +271,7 @@ def terminliste(termine, heute, mit_teams):
         out.append(f'<div class="wo"><div class="woche">KW {kw} · {mo:%d.%m.} – {so:%d.%m.%Y}</div>'
                    + "".join(termin_html(t, mit_teams) for t in ts) + "</div>")
     return ('<div id="liste">' + "".join(out) +
-            '<div id="leer" class="leer" hidden>In den nächsten 4 Wochen stehen keine Termine an.</div></div>')
+            '<div id="leer" class="leer" hidden>Im gewählten Zeitraum stehen keine Termine an.</div></div>')
 
 
 def feeds_html(team, basis, anzahl, rel="../"):
@@ -298,7 +325,8 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
         teamfilter = ('<div class="filter"><button class="on" data-team="Alle">Alle</button>'
                       + "".join(f'<button data-team="{t}">{t}</button>' for t in TEAMS) + "</div>") if mit_teamfilter else ""
         html_ += f"""
-<section class="card" id="naechste"><h2>Nächste Termine {badge}</h2><p class="lead">Die kommenden 4 Wochen</p>
+<section class="card" id="naechste"><h2>Nächste Termine {badge}</h2><p class="lead" id="zeittext">Die kommenden 4 Wochen</p>
+<label class="zeitwahl">Zeitraum: {zeitraum_auswahl(liste)}</label>
 {teamfilter}<div class="filter"><button class="on" data-modus="alle">Alle Termine</button><button data-modus="spiele">Nur Spiele &amp; Turniere</button></div>
 {terminliste(liste, heute, mit_teamfilter)}</section>"""
         return html_
