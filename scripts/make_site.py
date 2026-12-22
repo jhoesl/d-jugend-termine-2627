@@ -84,16 +84,11 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .ev.info{background:var(--soft);border-radius:10px;padding:9px 8px;border-top-color:transparent;margin:4px 0}
 .ev.info .t{font-weight:600}
 .ev.info .date{background:var(--card)}
-.ev.spiel{background:#C6EFCE;border-radius:10px;padding:9px 8px;border-top-color:transparent;margin:4px 0}
-.ev.spiel .date{background:rgba(255,255,255,.7)}
-.ev.spiel .meta{color:#2f4a35}
-.ev.spiel .meta a{color:#1d5a2c}
-.ev.spiel .typ{background:#fff;color:#1d5a2c}
-:root[data-theme="dark"] .ev.spiel{background:#24432c}
-:root[data-theme="dark"] .ev.spiel .date{background:rgba(0,0,0,.25)}
-:root[data-theme="dark"] .ev.spiel .meta{color:#c4dcc9}
-:root[data-theme="dark"] .ev.spiel .meta a{color:#9fdcb0}
-:root[data-theme="dark"] .ev.spiel .typ{background:#163020;color:#9fdcb0}
+.ev.spiel{border-radius:10px;padding:9px 8px;border-top-color:transparent;margin:4px 0;color:#1f2328}
+.ev.spiel .date{background:rgba(255,255,255,.75)}
+.ev.spiel .date span,.ev.spiel .meta{color:#3a3f47}
+.ev.spiel .typ{background:rgba(255,255,255,.8);color:#1f2328}
+.ev.spiel .tag{box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .leer{color:var(--muted);padding:10px 0}
 .tiles{margin:0 0 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .tile{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-decoration:none;color:var(--ink)}
@@ -219,7 +214,7 @@ def ist_info(t):
     return t["art"].strip().lower() == "info"
 
 
-def termin_html(t, mit_teams):
+def termin_html(t, mit_teams, farbteam=None):
     d = t["datum"]
     if ist_training(t):
         titel, typ = "Training", ""
@@ -240,7 +235,16 @@ def termin_html(t, mit_teams):
         tags = '<div class="tags">' + "".join(
             f'<span class="tag" style="background:{TEAMFARBE[x]}">{x}</span>' for x in t["teams"]) + "</div>"
     cls = "ev train" if ist_training(t) else ("ev info" if ist_info(t) else "ev spiel")
-    return (f'<div class="{cls}" data-d="{d.isoformat()}" data-teams="{" ".join(t["teams"])}">'
+    stil = ""
+    if cls == "ev spiel":
+        farben = [TEAMFARBE[farbteam]] if farbteam else [TEAMFARBE[x] for x in t["teams"]]
+        if len(farben) == 1:
+            stil = f' style="background:{farben[0]}"'
+        else:   # mehrere Mannschaften: Farbstreifen nebeneinander
+            n = len(farben)
+            stops = ",".join(f"{c} {i*100/n:.0f}% {(i+1)*100/n:.0f}%" for i, c in enumerate(farben))
+            stil = f' style="background:linear-gradient(90deg,{stops})"'
+    return (f'<div class="{cls}"{stil} data-d="{d.isoformat()}" data-teams="{" ".join(t["teams"])}">'
             f'<div class="date"><span>{WOCHENTAG[d.weekday()]}</span><b>{d.day}.</b><span>{MONAT[d.month-1]}</span></div>'
             f'<div><div class="t">{e(titel)}{typ}</div><div class="meta">{" · ".join(meta)}</div>{tags}</div></div>')
 
@@ -258,7 +262,7 @@ def zeitraum_auswahl(termine):
     return '<select id="zeitraum">' + "".join(opts) + "</select>"
 
 
-def terminliste(termine, heute, mit_teams):
+def terminliste(termine, heute, mit_teams, farbteam=None):
     auswahl = list(termine)
     auswahl.sort(key=lambda t: (t["datum"], t["uhrzeit"]))
     gruppen, out = {}, []
@@ -269,7 +273,7 @@ def terminliste(termine, heute, mit_teams):
         mo = dt.date.fromisocalendar(jahr, kw, 1)
         so = mo + dt.timedelta(days=6)
         out.append(f'<div class="wo"><div class="woche">KW {kw} · {mo:%d.%m.} – {so:%d.%m.%Y}</div>'
-                   + "".join(termin_html(t, mit_teams) for t in ts) + "</div>")
+                   + "".join(termin_html(t, mit_teams, farbteam) for t in ts) + "</div>")
     return ('<div id="liste">' + "".join(out) +
             '<div id="leer" class="leer" hidden>Im gewählten Zeitraum stehen keine Termine an.</div></div>')
 
@@ -328,7 +332,7 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
 <section class="card" id="naechste"><h2>Nächste Termine {badge}</h2><p class="lead" id="zeittext">Die kommenden 4 Wochen</p>
 <label class="zeitwahl">Zeitraum: {zeitraum_auswahl(liste)}</label>
 {teamfilter}<div class="filter"><button class="on" data-modus="alle">Alle Termine</button><button data-modus="spiele">Nur Spiele &amp; Turniere</button></div>
-{terminliste(liste, heute, mit_teamfilter)}</section>"""
+{terminliste(liste, heute, mit_teamfilter, None if kuerzel == "alle" else kuerzel.upper())}</section>"""
         return html_
 
     # Mannschaftsseiten

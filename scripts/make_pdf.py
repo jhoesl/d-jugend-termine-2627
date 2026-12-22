@@ -8,7 +8,7 @@ Ist LibreOffice nicht installiert, wird dieser Schritt übersprungen.
 import os, shutil, subprocess, tempfile, datetime as dt, warnings
 from pathlib import Path
 import openpyxl
-from openpyxl.styles import PatternFill, Font
+from openpyxl.styles import PatternFill, Font, Border, Side
 
 warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 
@@ -38,12 +38,14 @@ def finde_soffice():
     return None
 
 
-GRUEN_AUS = TRAINING | {"info"}            # alles andere (Spiel, Turnier, Feier …) wird grün
+GRUEN_AUS = TRAINING | {"info"}            # alles andere (Spiel, Turnier, Feier …) wird farbig
+TEAMFARBE = {"D1": "F4B6E8", "D2": "B9E6B9", "D3": "B7DFF5"}   # wie in der Excel-Liste
+MEHRERE = "D9D2E9"                          # Spiel/Turnier mehrerer Mannschaften (Gesamtansicht), lavendel
 
 
 def auswahl(xlsx, team, mit_training, ab=None):
     """Termine in der Reihenfolge des Blatts „Termine“ – so, wie „Ansicht“/„Kalender“ sie zeigen.
-    Liefert Liste von (datum, art)."""
+    Liefert Liste von (datum, art, teams)."""
     wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=True)
     out = []
     for row in wb["Termine"].iter_rows(min_row=5, max_row=191, max_col=11, values_only=True):
@@ -59,30 +61,101 @@ def auswahl(xlsx, team, mit_training, ab=None):
             continue
         if not mit_training and art in TRAINING:
             continue
-        out.append((datum, art))
+        teams = [t for t, m in zip(TEAMS, marks) if m] or list(TEAMS)
+        out.append((datum, art, teams))
     wb.close()
     return out
 
 
-def gruen_faerben(ws, blatt, termine):
-    """Spiele, Turniere und Feiern fest grün hinterlegen (unabhängig von LibreOffice-Version)."""
-    gruen = PatternFill(fill_type="solid", start_color="C6EFCE", end_color="C6EFCE")
+def farbe_fuer(teams, team):
+    """Farbe eines Spiels: Farbe der gewählten Mannschaft, in der Gesamtansicht die der
+    beteiligten Mannschaft – bei mehreren Mannschaften ein eigenes Hellblau."""
+    if team != "Alle":
+        return TEAMFARBE[team]
+    return TEAMFARBE[teams[0]] if len(teams) == 1 else MEHRERE
+
+
+def fill(farbe):
+    return PatternFill(fill_type="solid", start_color=farbe, end_color=farbe)
+
+
+def gruen_faerben(ws, blatt, termine, team):
+    """Spiele, Turniere und Feiern fest in Mannschaftsfarbe hinterlegen
+    (unabhängig von der LibreOffice-Version)."""
     if blatt == "Ansicht":
-        for i, (_, art) in enumerate(termine):
+        for i, (_, art, teams) in enumerate(termine):
             if art and art not in GRUEN_AUS:
+                f = fill(farbe_fuer(teams, team))
                 for c in range(1, 9):
                     z = ws.cell(6 + i, c)
-                    z.fill = gruen
+                    z.fill = f
                     z.font = Font(name=z.font.name, size=z.font.sz, bold=True)
     else:
-        tage = {d for d, art in termine if art and art not in GRUEN_AUS}
+        tage = {}
+        for d, art, teams in termine:
+            if art and art not in GRUEN_AUS:
+                tage.setdefault(d, set()).update(teams if team == "Alle" else [team])
         for r in range(5, 36):
             for c0 in range(1, ws.max_column + 1, 4):
                 d = ws.cell(r, c0).value
                 if isinstance(d, dt.datetime) and d.date() in tage:
+                    ts = sorted(tage[d.date()])
                     z = ws.cell(r, c0 + 2)
-                    z.fill = gruen
+                    z.fill = fill(farbe_fuer(ts, team if team != "Alle" else "Alle"))
                     z.font = Font(name=z.font.name, size=z.font.sz, bold=True)
+        legende(ws, team)
+
+
+def legende(ws, team):
+    """Legende im Kalender neu schreiben: Ferien, Feiertag, Wochenende und Mannschaftsfarben."""
+    zeile = None
+    for r in range(30, ws.max_row + 1):
+        if str(ws.cell(r, 1).value or "").startswith("Legende"):
+            zeile = r
+            break
+    if not zeile:
+        return
+    alt = {}
+    for c in range(2, ws.max_column + 1):
+        z = ws.cell(zeile, c)
+        if isinstance(z.value, str) and z.value.strip():
+            vor = ws.cell(zeile, c - 1)
+            alt[z.value] = vor.fill.fgColor.rgb[-6:] if vor.fill and vor.fill.fill_type else None
+    for c in range(2, ws.max_column + 1):
+        z = ws.cell(zeile, c)
+        z.value = None
+        z.fill = PatternFill(fill_type=None)
+        z.border = Border()
+    eintraege = [(k, v) for k, v in alt.items() if not k.startswith("Spiel") and v]
+    spiele = [(f"Spiel/Turnier {t}", TEAMFARBE[t]) for t in (TEAMS if team == "Alle" else [team])]
+    if team == "Alle":
+        spiele.append(("mehrere Mannschaften", MEHRERE))
+    duenn = Side(style="thin", color="BFBFBF")
+    ws.cell(zeile, 1).value = None              # je Monatsblock ein Eintrag: Farbfeld + Text
+    col = 1
+    for text, farbe in eintraege + spiele:
+        if col + 2 > ws.max_column:
+            break
+        f = ws.cell(zeile, col + 1)
+        f.fill = fill(farbe)
+        f.border = Border(left=duenn, right=duenn, top=duenn, bottom=duenn)
+        t = ws.cell(zeile, col + 2, text)
+        t.font = Font(name="Arial", size=9)
+        col += 4
+
+
+def ohne_gruen_regel(wb):
+    """Grüne Regel für Spieltage im Kalender entfernen – die Farben setzt jetzt das Skript."""
+    if "Kalender" not in wb.sheetnames:
+        return
+    from openpyxl.formatting.formatting import ConditionalFormattingList
+    ws = wb["Kalender"]
+    neu = ConditionalFormattingList()
+    for cf in ws.conditional_formatting:
+        for r in cf.rules:
+            if "COUNTIFS" not in "".join(r.formula or []):
+                neu.add(str(cf.sqref), r)
+    ws.conditional_formatting = neu
 
 
 def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
@@ -99,6 +172,7 @@ def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
         for team in TEAMS + ["Alle"]:
             for endung, blatt, mit, _ in PDFS:
                 wb = openpyxl.load_workbook(xlsx)
+                ohne_gruen_regel(wb)
                 if "Trainingsübersicht" in wb.sheetnames:      # wird von nichts referenziert
                     del wb["Trainingsübersicht"]
                 for ws in wb.worksheets:
@@ -127,11 +201,11 @@ def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
                     ws["H3"] = modus
                     liste = auswahl(xlsx, team, mit, heute)
                     ws.print_area = f"A1:H{5 + max(len(liste), 1)}"
-                    gruen_faerben(ws, blatt, liste)
+                    gruen_faerben(ws, blatt, liste, team)
                 else:
                     ws["G2"] = team
                     ws["O2"] = modus
-                    gruen_faerben(ws, blatt, auswahl(xlsx, team, mit))
+                    gruen_faerben(ws, blatt, auswahl(xlsx, team, mit), team)
                 name = f"{team.lower()}-{endung}"
                 pfad = tmp / f"{name}.xlsx"
                 wb.save(pfad)
