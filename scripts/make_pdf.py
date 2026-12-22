@@ -5,9 +5,11 @@ Für jede Mannschaft entstehen vier Dateien:
 Die Terminliste zeigt alle Termine ab heute. Benötigt LibreOffice (soffice).
 Ist LibreOffice nicht installiert, wird dieser Schritt übersprungen.
 """
-import os, shutil, subprocess, tempfile, datetime as dt, warnings
+import os, re, shutil, subprocess, tempfile, datetime as dt, warnings
+from copy import copy
 from pathlib import Path
 import openpyxl
+import openpyxl.utils
 from openpyxl.styles import PatternFill, Font, Border, Side
 
 warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
@@ -158,6 +160,148 @@ def ohne_gruen_regel(wb):
     ws.conditional_formatting = neu
 
 
+# ---------- Gesamtansicht: mehrere Mannschaften getrennt darstellen ----------
+WOCHENTAG = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+
+def _t(v):
+    return "" if v is None else str(v).strip()
+
+
+def team_text(teams):
+    return "D1 / D2 / D3" if len(teams) == 3 else " + ".join(teams)
+
+
+def daten(xlsx):
+    """Alle Zeilen des Blatts „Termine“ als Liste von dicts (Reihenfolge wie im Blatt)."""
+    wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=True)
+    out = []
+    for row in wb["Termine"].iter_rows(min_row=5, max_row=190, max_col=11, values_only=True):
+        d = row[0]
+        if not isinstance(d, (dt.datetime, dt.date)):
+            continue
+        d = d.date() if isinstance(d, dt.datetime) else d
+        art = _t(row[3])
+        marks = [_t(row[TEAM_COL[t] - 1]).lower() == "x" for t in TEAMS]
+        teams = [t for t, m in zip(TEAMS, marks) if m]
+        if not teams and art.lower() == "info":
+            teams = list(TEAMS)
+        if not teams:
+            continue
+        out.append(dict(datum=d, uhrzeit=_t(row[2]), art=art, titel=_t(row[5]), ort=_t(row[6]),
+                        bem=_t(row[7]), teams=teams))
+    wb.close()
+    return out
+
+
+def ist_farbig(z):
+    return z["art"].lower() not in GRUEN_AUS
+
+
+def kal_text(z, mit_team=True):
+    """Text wie die Hilfsspalte R im Blatt „Termine“."""
+    u = z["uhrzeit"]
+    start = (u.split("-")[0].strip() + " ") if u else ""
+    if z["art"].lower() in TRAINING:
+        body = "Training " + z["ort"]
+    else:
+        body = (z["titel"] or z["art"]) + (f" ({z['ort']})" if z["ort"] and z["ort"] != z["titel"] else "")
+    team = (" – " + team_text(z["teams"])) if mit_team else ""
+    return " ".join((start + body + team).split())
+
+
+def ansicht_gesamt(ws, zeilen, heute, mit):
+    """Terminliste „Alle“: Spiele mehrerer Mannschaften als eigene Zeile je Mannschaft."""
+    vorlage = [copy(ws.cell(6, c)._style) for c in range(1, 9)]
+    liste = []
+    for z in zeilen:
+        if z["datum"] < heute or (not mit and z["art"].lower() in TRAINING):
+            continue
+        if ist_farbig(z) and len(z["teams"]) > 1:
+            liste += [(z, [t]) for t in z["teams"]]
+        else:
+            liste.append((z, z["teams"]))
+    for r in range(6, 194):
+        for c in range(1, 9):
+            ws.cell(r, c).value = None
+    for i, (z, teams) in enumerate(liste):
+        r = 6 + i
+        werte = [dt.datetime.combine(z["datum"], dt.time()), WOCHENTAG[z["datum"].weekday()], z["uhrzeit"],
+                 z["art"], team_text(teams), z["titel"], z["ort"], z["bem"]]
+        for c, v in enumerate(werte, start=1):
+            zelle = ws.cell(r, c)
+            zelle._style = copy(vorlage[c - 1])
+            zelle.value = v
+        if ist_farbig(z):
+            f = fill(TEAMFARBE[teams[0]] if len(teams) == 1 else MEHRERE)
+            for c in range(1, 9):
+                zelle = ws.cell(r, c)
+                zelle.fill = f
+                zelle.font = Font(name=zelle.font.name, size=zelle.font.sz, bold=True)
+    ws.print_area = f"A1:H{5 + max(len(liste), 1)}"
+
+
+def kalender_gesamt(ws, zeilen, mit):
+    """Kalender „Alle“: Zellen fest beschreiben; spielen an einem Tag zwei Mannschaften,
+    wird das Feld in zwei Hälften geteilt – links die eine, rechts die andere Mannschaft."""
+    duenn = Side(style="thin", color="BFBFBF")
+    rahmen = Border(left=duenn, right=duenn, top=duenn, bottom=duenn)
+    tage = {}
+    for z in zeilen:
+        if not mit and z["art"].lower() in TRAINING:
+            continue
+        tage.setdefault(z["datum"], []).append(z)
+    for c0 in range(1, ws.max_column + 1, 4):
+        e_col, k_col = c0 + 2, c0 + 3
+        el = openpyxl.utils.get_column_letter(e_col)
+        kl = openpyxl.utils.get_column_letter(k_col)
+        breite = (ws.column_dimensions[el].width or 25) + (ws.column_dimensions[kl].width or 3.2)
+        ws.column_dimensions[el].width = breite / 2
+        ws.column_dimensions[kl].width = breite / 2
+        for r in range(5, 36):
+            dz = ws.cell(r, c0).value
+            if not isinstance(dz, dt.datetime):
+                continue
+            d = dz.date()
+            ez, kz = ws.cell(r, e_col), ws.cell(r, k_col)
+            # Feiertag aus der vorhandenen Formel übernehmen, KW in die Wochentagszelle
+            m = re.match(r'^="([^"]+)"&', str(ez.value or ""))
+            feiertag = m.group(1) if m else ""
+            if d.weekday() == 0:
+                wz = ws.cell(r, c0 + 1)
+                wz.value = f"Mo\n{d.isocalendar()[1]}"
+                wz.alignment = copy(wz.alignment).__class__(horizontal="center", vertical="center", wrap_text=True)
+                wz.font = Font(name=wz.font.name or "Arial", size=7)
+            stil = copy(ez._style)
+            ez.value = kz.value = None
+            evs = tage.get(d, [])
+            spiel_teams = sorted({t for z in evs if ist_farbig(z) for t in z["teams"]})
+            klein = Font(name="Arial", size=7, bold=bool(spiel_teams))
+            ausr = copy(ez.alignment).__class__(wrap_text=True, vertical="center")
+            if len(spiel_teams) == 2:
+                for zelle, t in ((ez, spiel_teams[0]), (kz, spiel_teams[1])):
+                    eigene = [kal_text(z, False) for z in evs if t in z["teams"]]
+                    txt = "\n".join(([feiertag] if feiertag and zelle is ez else []) + eigene[:2]
+                                    + ([f"(+{len(eigene) - 2})"] if len(eigene) > 2 else []))
+                    zelle._style = copy(stil)
+                    zelle.value = txt
+                    zelle.fill = fill(TEAMFARBE[t])
+                    zelle.font = klein
+                    zelle.alignment = ausr
+                    zelle.border = rahmen
+            else:
+                texte = [kal_text(z) for z in evs]
+                txt = "\n".join(([feiertag] if feiertag else []) + texte[:2]
+                                + ([f"(+{len(texte) - 2})"] if len(texte) > 2 else []))
+                ws.merge_cells(start_row=r, start_column=e_col, end_row=r, end_column=k_col)
+                ez._style = copy(stil)
+                ez.value = txt
+                ez.font = Font(name="Arial", size=8, bold=bool(spiel_teams))
+                ez.alignment = ausr
+                if spiel_teams:
+                    ez.fill = fill(TEAMFARBE[spiel_teams[0]] if len(spiel_teams) == 1 else MEHRERE)
+
+
 def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
     soffice = finde_soffice()
     if not soffice:
@@ -199,13 +343,20 @@ def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
                     ws["E3"] = "=TODAY()"
                     ws["G3"] = None            # kein Enddatum: alle kommenden Termine
                     ws["H3"] = modus
-                    liste = auswahl(xlsx, team, mit, heute)
-                    ws.print_area = f"A1:H{5 + max(len(liste), 1)}"
-                    gruen_faerben(ws, blatt, liste, team)
+                    if team == "Alle":
+                        ansicht_gesamt(ws, daten(xlsx), heute, mit)
+                    else:
+                        liste = auswahl(xlsx, team, mit, heute)
+                        ws.print_area = f"A1:H{5 + max(len(liste), 1)}"
+                        gruen_faerben(ws, blatt, liste, team)
                 else:
                     ws["G2"] = team
                     ws["O2"] = modus
-                    gruen_faerben(ws, blatt, auswahl(xlsx, team, mit), team)
+                    if team == "Alle":
+                        kalender_gesamt(ws, daten(xlsx), mit)
+                        legende(ws, team)
+                    else:
+                        gruen_faerben(ws, blatt, auswahl(xlsx, team, mit), team)
                 name = f"{team.lower()}-{endung}"
                 pfad = tmp / f"{name}.xlsx"
                 wb.save(pfad)
