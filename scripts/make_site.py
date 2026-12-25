@@ -318,10 +318,8 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
             for endung, blatt, _, lbl in PDFS if f"{kuerzel}-{endung}.pdf" in pdfs)
 
     def abschnitte(kuerzel, badge, rel, liste, mit_teamfilter):
-        html_ = f"""
-<section class="card"><h2>Kalender abonnieren {badge}</h2>
-<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender.</p>{feeds_html(kuerzel.capitalize() if kuerzel == "alle" else kuerzel.upper(), basis, anzahl, rel)}
-</section>"""
+        # Reihenfolge: PDFs, nächste Termine, Kalender-Abo am Ende
+        html_ = ""
         links = pdf_kacheln(kuerzel, rel)
         if links:
             html_ += f"""
@@ -333,6 +331,10 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
 <label class="zeitwahl">Zeitraum: {zeitraum_auswahl(liste)}</label>
 {teamfilter}<div class="filter"><button class="on" data-modus="alle">Alle Termine</button><button data-modus="spiele">Nur Spiele &amp; Turniere</button></div>
 {terminliste(liste, heute, mit_teamfilter, None if kuerzel == "alle" else kuerzel.upper())}</section>"""
+        html_ += f"""
+<section class="card" id="abo"><h2>Kalender abonnieren {badge}</h2>
+<p class="lead">Einmal abonnieren – neue und geänderte Termine kommen automatisch in deinen Kalender.</p>{feeds_html(kuerzel.capitalize() if kuerzel == "alle" else kuerzel.upper(), basis, anzahl, rel)}
+</section>"""
         return html_
 
     # Mannschaftsseiten
@@ -344,7 +346,7 @@ def baue_seiten(ziel, basis, stand, anzahl, pdfs, termine, heute, assets):
         (ziel / team.lower()).mkdir(exist_ok=True)
         (ziel / team.lower() / "index.html").write_text(seite, encoding="utf-8")
 
-    # Übersicht: Kacheln D1–D3, darunter Abo, PDFs und nächste Termine für alle Mannschaften
+    # Übersicht: Kacheln D1–D3, darunter PDFs, nächste Termine und Abo für alle Mannschaften
     kacheln = []
     for team in TEAMS:
         naechste = sorted([t for t in termine if team in t["teams"] and t["datum"] >= heute
