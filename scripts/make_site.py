@@ -43,6 +43,8 @@ main{max-width:900px;margin:0 auto;padding:18px 16px 48px}
 .nav a{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:600;font-size:.92rem}
 .nav a.on{background:var(--hl);border-color:var(--hl);color:var(--on-hl)}
 .nav a .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.abohinweis{margin:-6px 0 16px;font-size:.95rem;color:var(--muted)}
+.abohinweis a{font-weight:600;white-space:nowrap}
 .stand{display:inline-block;margin:0 0 16px;padding:6px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:.95rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
 .card h2{margin:0 0 4px;font-size:1.1rem}
@@ -196,6 +198,7 @@ document.addEventListener('DOMContentLoaded',function(){{
 <main>
 <nav class="nav">{''.join(nav)}</nav>
 <div class="stand">Letzte Änderung der Termine: <strong>{e(stand)}</strong></div>
+<p class="abohinweis">Alle Termine automatisch im eigenen Kalender auf Handy oder PC: <a href="#abo">Kalender abonnieren ↓</a></p>
 """
 
 
