@@ -17,6 +17,7 @@ warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 TEAMS = ["D1", "D2", "D3"]
 TEAM_COL = {"D1": 9, "D2": 10, "D3": 11}
 TRAINING = {"training", "hallentraining"}
+LETZTE = 400                     # letzte Terminzeile im Blatt „Termine“ (Platz für ca. 395 Termine)
 
 PDFS = [  # (Dateiname-Endung, Blatt, mit Training, Beschriftung)
     ("terminliste", "Ansicht", True, "Terminliste"),
@@ -50,7 +51,7 @@ def auswahl(xlsx, team, mit_training, ab=None):
     Liefert Liste von (datum, art, teams)."""
     wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=True)
     out = []
-    for row in wb["Termine"].iter_rows(min_row=5, max_row=191, max_col=11, values_only=True):
+    for row in wb["Termine"].iter_rows(min_row=5, max_row=LETZTE, max_col=11, values_only=True):
         datum = row[0]
         if not isinstance(datum, (dt.datetime, dt.date)):
             continue
@@ -176,7 +177,7 @@ def daten(xlsx):
     """Alle Zeilen des Blatts „Termine“ als Liste von dicts (Reihenfolge wie im Blatt)."""
     wb = openpyxl.load_workbook(xlsx, data_only=True, read_only=True)
     out = []
-    for row in wb["Termine"].iter_rows(min_row=5, max_row=190, max_col=11, values_only=True):
+    for row in wb["Termine"].iter_rows(min_row=5, max_row=LETZTE, max_col=11, values_only=True):
         d = row[0]
         if not isinstance(d, (dt.datetime, dt.date)):
             continue
@@ -221,7 +222,7 @@ def ansicht_gesamt(ws, zeilen, heute, mit):
             liste += [(z, [t]) for t in z["teams"]]
         else:
             liste.append((z, z["teams"]))
-    for r in range(6, 194):
+    for r in range(6, LETZTE + 2):
         for c in range(1, 9):
             ws.cell(r, c).value = None
     for i, (z, teams) in enumerate(liste):
@@ -328,7 +329,7 @@ def erzeuge_pdfs(xlsx, ziel, heute=None, stand=None):
                         ws.print_title_rows = None
                 # Info-Zeilen ohne „x“ gelten für alle Mannschaften
                 T = wb["Termine"]
-                for r in range(5, 192):
+                for r in range(5, LETZTE + 1):
                     if str(T.cell(r, 4).value or "").strip().lower() == "info" and \
                        not any(str(T.cell(r, c).value or "").strip().lower() == "x" for c in (9, 10, 11)):
                         for c in (9, 10, 11):
